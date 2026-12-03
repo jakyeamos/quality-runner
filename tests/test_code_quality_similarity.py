@@ -492,3 +492,47 @@ def test_similarity_disabled_skips_scanners(
 
     run.assert_not_called()
     assert result["scanner_status"][0]["status"] == "skipped"
+
+
+@pytest.mark.parametrize("backend", ["native", "external"])
+def test_same_named_functions_have_distinct_line_shift_stable_pair_identities(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    from quality_runner.code_quality_similarity import semantic_similarity_scan
+
+    source = (
+        "\n".join(
+            [
+                "function refresh() {",
+                "  const values = loadValues();",
+                "  const rows = values.map(value => value + 1);",
+                "  saveValues(rows);",
+                "  return rows;",
+                "}",
+            ]
+        )
+        + "\n"
+    )
+    (tmp_path / "a.ts").write_text(source)
+    (tmp_path / "b.ts").write_text(source + "\n" + source)
+    output = (
+        "Similarity: 100.00%, Score: 18.5 points (lines 6~6, avg: 6.0)\n"
+        "  a.ts:1-6 refresh\n  b.ts:1-6 refresh\n"
+        "Similarity: 100.00%, Score: 18.5 points (lines 6~6, avg: 6.0)\n"
+        "  a.ts:1-6 refresh\n  b.ts:8-13 refresh\n"
+    )
+    monkeypatch.setattr("quality_runner.code_quality_similarity.shutil.which", lambda _: "/tool")
+    monkeypatch.setattr(
+        "quality_runner.code_quality_similarity.subprocess.run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 0, output, ""),
+    )
+    policy = _policy(similarity_backend=backend, similarity_min_lines=4)
+    first = semantic_similarity_scan(tmp_path, policy=policy, disabled_groups=set())
+    first_ids = [row["fingerprint"] for row in first["findings"]]
+    assert len(first_ids) >= 2
+    assert len(set(first_ids)) == len(first_ids)
+    for path in tmp_path.glob("*.ts"):
+        path.write_text("\n\n" + path.read_text())
+    output = output.replace(":1-6", ":3-8").replace(":8-13", ":10-15")
+    second = semantic_similarity_scan(tmp_path, policy=policy, disabled_groups=set())
+    assert sorted(first_ids) == sorted(row["fingerprint"] for row in second["findings"])

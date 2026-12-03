@@ -125,6 +125,15 @@ Repeated detector fingerprints are disambiguated by repository path and stable
 same-file order. Indistinguishable duplicates at the same location remain
 ambiguous and block matching.
 
+Semantic-similarity pair identities include a source-order occurrence rank only
+when distinct reported functions share a file and name. A shared anchor therefore
+can match two same-named functions without collapsing their pair identities.
+Absolute line shifts and report ordering preserve identity; adding or removing
+same-named matches can change ranks and requires review. Identical duplicate
+reports remain ambiguous. The cache includes the identity implementation digest.
+After a detector repair, use the approved source-preserving rebaseline procedure
+above; never overwrite historical evidence or substitute current source.
+
 `prevention-readiness.json` records every proposed native gate as `candidate`,
 `certified`, `blocked`, or `unavailable`, including resolved command path and
 version, bootstrap strategy, owner, scope, timeout, mutation risk, and local,
@@ -847,3 +856,11 @@ and a next action, not a finding conclusion; the frozen v1 report retains only
 its established fields. Its fix-prompts artifact records that no review
 completed. All review artifacts and state are local; Quality Runner does not
 edit source files or call remote services.
+
+Similarity regression rationale: the parameterized native/external test protects
+task consumers from pair-identity collisions when one anchor matches two distinct
+same-named functions. Omitting the second occurrence identity is a credible
+regression during scanner refactoring. Independent fixtures require one identity
+per distinct pair and unchanged identities under blank-line shifts. The compact
+two-backend fixture covers the previously missing shared-anchor case; existing
+normalization tests retain rejection of truly indistinguishable duplicate reports.

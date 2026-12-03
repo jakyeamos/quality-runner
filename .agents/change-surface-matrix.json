@@ -2,8 +2,35 @@
   "schema_version": "change-surface-matrix/v1",
   "subject": {"kind": "repository", "id": "quality-runner"},
   "owner": "quality-runner-maintainers",
-  "last_reviewed": "2026-11-03",
+  "last_reviewed": "2026-12-03",
   "change_records": [
+    {
+      "id": "similarity-pair-identity-20261203",
+      "status": "implemented",
+      "owner": "quality-runner-maintainers",
+      "affected_surfaces": [
+        "quality-engine",
+        "task-comparison",
+        "cache",
+        "machine-readable findings"
+      ],
+      "contracts": [
+        "Distinct same-named functions retain distinct pair fingerprints, stable under line shifts and report ordering.",
+        "Exact duplicate reports remain ambiguous; baseline lineage is never silently replaced."
+      ],
+      "documentation": [
+        "docs/artifacts.md",
+        ".agents/context/commands.md",
+        "quality_runner/plugin/SKILL.md"
+      ],
+      "tests": [
+        "tests/test_code_quality_similarity.py::test_same_named_functions_have_distinct_line_shift_stable_pair_identities"
+      ],
+      "no_impact": [
+        "CLI and MCP schemas are unchanged. Existing command and packaged skill source-preserving recovery instructions apply unchanged; no new workflow or skill behavior.",
+        "No global installation or package release is performed."
+      ]
+    },
     {
       "id": "proactive-web-performance-20261103",
       "status": "implemented",

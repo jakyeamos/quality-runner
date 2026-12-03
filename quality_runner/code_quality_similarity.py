@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import os
 import shutil
 import subprocess
@@ -16,6 +15,10 @@ from quality_runner.code_quality_native_similarity import (
     native_similarity_scan,
 )
 from quality_runner.code_quality_paths import verification_for_path
+from quality_runner.code_quality_similarity_identity import (
+    assign_candidate_occurrences,
+    stable_similarity_fingerprint,
+)
 from quality_runner.code_quality_similarity_parse import parse_similarity_output
 from quality_runner.code_quality_similarity_support import (
     disabled_timing,
@@ -147,7 +150,11 @@ def semantic_similarity_scan(
         disabled_groups=disabled_groups,
         persist_cache=persist_cache,
         cache_root=cache_root,
-        implementation_paths=(Path(__file__), Path(native_similarity_scan.__code__.co_filename)),
+        implementation_paths=(
+            Path(__file__),
+            Path(native_similarity_scan.__code__.co_filename),
+            Path(stable_similarity_fingerprint.__code__.co_filename),
+        ),
         excluded_path_parts=EXCLUDED_PATH_PARTS,
         supported_extensions=TS_EXTENSIONS | PY_EXTENSIONS | RS_EXTENSIONS,
         scan=lambda: _uncached_semantic_similarity_scan(
@@ -296,6 +303,7 @@ def _external_similarity_scan(
             break
 
     clusters = clusters[:max_pairs]
+    assign_candidate_occurrences(clusters)
     for index, cluster in enumerate(clusters, start=1):
         cluster["id"] = f"{SIMILARITY_CLUSTER_ID_PREFIX}-{index:03d}"
         findings.append(_cluster_finding(cluster, source=str(cluster.get("source", ""))))
@@ -329,6 +337,7 @@ def _materialize_similarity_report(report: Mapping[str, object]) -> dict[str, An
     raw_findings = report.get("findings")
     findings = cast(list[dict[str, Any]], raw_findings) if isinstance(raw_findings, list) else []
     if not findings:
+        assign_candidate_occurrences(clusters)
         findings = [
             _cluster_finding(cluster, source=str(cluster.get("source", ""))) for cluster in clusters
         ]
@@ -470,7 +479,7 @@ def _cluster_finding(cluster: dict[str, Any], *, source: str) -> dict[str, Any]:
         ),
         remediation_bucket="duplicate consolidation and helper extraction",
     )
-    finding["fingerprint"] = _stable_similarity_fingerprint(rule_id, candidates, similarity_pct)
+    finding["fingerprint"] = stable_similarity_fingerprint(rule_id, candidates, similarity_pct)
     return finding
 
 
@@ -480,21 +489,6 @@ def _candidate_label(candidate: dict[str, Any]) -> str:
     end_line = int(candidate.get("end_line", line))
     name = candidate.get("name")
     return f"{file_path}:{line}-{end_line} {name}" if name else f"{file_path}:{line}-{end_line}"
-
-
-def _stable_similarity_fingerprint(
-    rule_id: str,
-    candidates: list[dict[str, Any]],
-    similarity_pct: float,
-) -> str:
-    parts: list[str] = []
-    for candidate in sorted(
-        candidates, key=lambda item: (str(item.get("file", "")), str(item.get("name", "")))
-    ):
-        parts.append(f"{candidate.get('file', '')}:{candidate.get('name', '')}")
-    normalized = " ".join(parts)
-    payload = f"{rule_id}:{normalized}:{round(similarity_pct, 2)}"
-    return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
 def _tail(value: str | bytes | None, *, limit: int = 500) -> str:
