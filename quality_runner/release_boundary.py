@@ -60,7 +60,7 @@ def release_boundary_payload(
         )
         checks.append(archive_check)
         if run_clean_room and wheel is not None and archive_check["status"] == "passed":
-            checks.append(_clean_room_install_check(wheel))
+            checks.append(_clean_room_install_check(wheel, root))
         elif run_clean_room:
             checks.append(_blocked("clean_room_install", "a validated wheel is unavailable"))
         else:

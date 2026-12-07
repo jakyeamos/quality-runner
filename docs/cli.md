@@ -42,6 +42,22 @@ skill-pack rules, dynamic families, three-class behavior evidence, and policy
 promotion. An ordinary scanner test does not by itself qualify a rule for
 prevention.
 
+### Control-flow nesting
+
+The `deep-nesting` advisory uses bundled Tree-sitter JavaScript, TypeScript,
+and TSX grammars. It reports control statements with at least three enclosing
+control-flow levels within the same function. Function/callback boundaries
+reset the count; object/type/JSX braces, comments, strings and regular
+expressions do not add levels. Braceless statements count. `else if` branches
+share a decision level, as do `try`, `catch` and `finally` regions.
+
+Malformed or unsupported syntax emits a low-confidence observation with
+`suggested_disposition: insufficient_evidence`, rather than a clean nesting
+claim. Parsing is local and does not execute target code or require a target
+Node installation. Rule identity, warning severity and threshold are unchanged;
+existing scan artifacts remain historical evidence and require a fresh scan to
+reflect this correction.
+
 ## `quality-runner onboarding check`
 
 `onboarding check` is the read-only, fail-closed admission decision for a new

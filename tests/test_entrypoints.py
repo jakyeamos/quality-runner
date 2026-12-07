@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import runpy
 import shutil
 import subprocess
@@ -174,8 +175,36 @@ def test_packaged_console_script_invokes_cli(tmp_path: Path) -> None:
     venv_dir = tmp_path / "venv"
     subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True)
     venv_python = venv_dir / "bin" / "python"
+    # Exercise the shipped wheel with only its locked runtime dependencies;
+    # the development environment must not mask missing parser packaging.
     subprocess.run(
-        [str(venv_python), "-m", "pip", "install", "--no-deps", str(wheel_path)],
+        [
+            _uv_executable(),
+            "sync",
+            "--locked",
+            "--offline",
+            "--no-dev",
+            "--no-install-project",
+            "--python",
+            str(venv_python),
+        ],
+        cwd=ROOT,
+        env={**os.environ, "UV_PROJECT_ENVIRONMENT": str(venv_dir)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    subprocess.run(
+        [
+            _uv_executable(),
+            "pip",
+            "install",
+            "--offline",
+            "--python",
+            str(venv_python),
+            "--no-deps",
+            str(wheel_path),
+        ],
         check=True,
         capture_output=True,
         text=True,

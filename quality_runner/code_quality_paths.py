@@ -239,12 +239,6 @@ def _verification_for_path(relative_path: str) -> str:
 verification_for_path = _verification_for_path
 
 
-def _is_deep_nesting(stripped: str, block_depth: int) -> bool:
-    return block_depth >= 3 and stripped.startswith(
-        ("if ", "if(", "for ", "for(", "while ", "while(", "switch", "try", "catch")
-    )
-
-
 def _nested_ternary(line: str) -> bool:
     return _ternary_question_count(line) >= 2 and ":" in line
 
@@ -417,7 +411,6 @@ under_generated_path = _under_generated_path
 join_relative = _join_relative
 is_generated_file = _is_generated_file
 check_coverage = _check_coverage
-is_deep_nesting = _is_deep_nesting
 nested_ternary = _nested_ternary
 is_javascript_source_file = _is_javascript_source_file
 is_test_file = _is_test_file

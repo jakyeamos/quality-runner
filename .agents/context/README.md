@@ -3,7 +3,7 @@ id: quality-runner.repo-context
 title: Quality Runner Repository Context
 tier: project
 status: active
-last_reviewed: 2026-08-26
+last_reviewed: 2026-12-07
 applies_when:
   - repo_context
 tags:
@@ -42,3 +42,7 @@ coverage, Quality Runner blocker gates, and secret-file ignore protections.
 Refresh this index when command, quality-adapter, or release-boundary behavior
 changes. Strict type-checking findings are remediation work; they must remain
 visible rather than being suppressed.
+
+JavaScript/TypeScript nesting analysis uses locked Tree-sitter runtime grammars.
+See `docs/cli.md` for depth semantics and parse-uncertainty reporting, and
+`tests/test_code_quality_nesting.py` for the behavioral fixtures.

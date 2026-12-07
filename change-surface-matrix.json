@@ -5,7 +5,7 @@
     "id": "quality-runner"
   },
   "owner": "quality-runner-maintainers",
-  "last_reviewed": "2026-08-15",
+  "last_reviewed": "2026-12-07",
   "surfaces": [
     {
       "id": "python-source-and-contracts",
@@ -16,6 +16,7 @@
       "condition": "Python implementation, CLI, MCP, or artifact behavior changes",
       "operations": ["add", "change", "remove"],
       "validation": [
+        "uv run --locked pytest -q tests/test_code_quality_nesting.py tests/test_code_quality.py",
         "uv run --locked pytest -q tests/test_fleet_audit.py",
         "uv run --locked pytest -q tests/test_fleet_dynamic.py tests/test_discovery_standards_capabilities.py",
         "uv run --locked pytest -q",

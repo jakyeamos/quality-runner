@@ -2,8 +2,20 @@
   "schema_version": "change-surface-matrix/v1",
   "subject": {"kind": "repository", "id": "quality-runner"},
   "owner": "quality-runner-maintainers",
-  "last_reviewed": "2026-08-26",
+  "last_reviewed": "2026-12-07",
   "change_records": [
+    {
+      "id": "syntax-aware-nesting-20261207",
+      "status": "implemented",
+      "owner": "quality-runner-maintainers",
+      "affected_surfaces": ["quality-engine", "ci-and-release", "matrix-maintenance"],
+      "contracts": ["deep-nesting: three enclosing control levels; function boundaries reset depth; parse failure remains insufficient evidence"],
+      "documentation": ["docs/cli.md", ".agents/context/README.md", ".agents/context/deployment.md"],
+      "tests": ["tests/test_code_quality_nesting.py", "tests/test_entrypoints.py::test_packaged_console_script_invokes_cli"],
+      "evidence": ["uv run --locked pytest -q tests/test_code_quality_nesting.py tests/test_code_quality.py", "uv run --locked pip-audit"],
+      "projections": ["code-quality-scan.json", "CLI/MCP findings", "installed wheel and sdist"],
+      "no_impact_reason": "Rule ID, schemas, severity and enforcement thresholds remain unchanged; historical findings require a fresh scan. No consumer feed is republished by this repair. Locked runtime grammars are installed before wheel smoke checks; existing vulnerable transitive development dependencies are updated."
+    },
     {
       "id": "canonical-rule-registry-20260923",
       "status": "implemented",

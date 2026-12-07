@@ -126,7 +126,7 @@ def test_release_boundary_passes_classified_sanitized_artifacts(
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)
@@ -156,7 +156,7 @@ def test_release_boundary_receipt_is_persisted_without_absolute_paths(
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
     payload = release_boundary_payload(
         repo_root=tmp_path,
@@ -179,7 +179,7 @@ def test_release_boundary_blocks_dirty_release_input(tmp_path: Path, monkeypatch
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)
@@ -201,7 +201,7 @@ def test_release_boundary_blocks_unclassified_surface(tmp_path: Path, monkeypatc
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)
@@ -226,7 +226,7 @@ def test_release_boundary_reports_source_leak_without_echoing_value(
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)
@@ -254,7 +254,7 @@ def test_release_boundary_blocks_tracked_local_only_content(tmp_path: Path, monk
     _write_archives(dist)
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)
@@ -274,7 +274,7 @@ def test_release_boundary_blocks_archive_member_outside_allowlist(
     _write_archives(dist, extra_wheel_path="private/config.json")
     monkeypatch.setattr(
         "quality_runner.release_boundary._clean_room_install_check",
-        lambda _wheel: {"id": "clean_room_install", "status": "passed"},
+        lambda _wheel, _root: {"id": "clean_room_install", "status": "passed"},
     )
 
     payload = release_boundary_payload(repo_root=tmp_path, dist_dir=dist)

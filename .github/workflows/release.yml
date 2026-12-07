@@ -97,7 +97,8 @@ jobs:
           assert f'version: "{expected}"' in citation
           PY
           python -m venv .release-version-check
-          .release-version-check/bin/python -m pip install --no-deps dist/*.whl
+          UV_PROJECT_ENVIRONMENT=.release-version-check uv sync --locked --no-dev --no-install-project --python .release-version-check/bin/python
+          uv pip install --python .release-version-check/bin/python --no-deps dist/*.whl
           test "$(.release-version-check/bin/quality-runner --version)" = "$RELEASE_VERSION"
           test "$(.release-version-check/bin/quality-runner-mcp --version)" = "$RELEASE_VERSION"
           .release-version-check/bin/quality-runner doctor --json

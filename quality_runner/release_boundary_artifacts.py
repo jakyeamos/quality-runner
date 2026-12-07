@@ -120,7 +120,12 @@ def _inspect_sdist(
     return violations
 
 
-def clean_room_install_check(wheel: Path) -> dict[str, Any]:
+def clean_room_install_check(wheel: Path, repo_root: Path) -> dict[str, Any]:
+    uv = shutil.which("uv")
+    if uv is None:
+        return _blocked(
+            "clean_room_install", "uv is required for locked offline runtime installation"
+        )
     try:
         with tempfile.TemporaryDirectory(prefix="quality-runner-release-") as temporary:
             root = Path(temporary)
@@ -138,7 +143,34 @@ def clean_room_install_check(wheel: Path) -> dict[str, Any]:
                 "quality-runner.exe" if os.name == "nt" else "quality-runner"
             )
             subprocess.run(
-                [str(python), "-m", "pip", "install", "--no-deps", str(wheel)],
+                [
+                    uv,
+                    "sync",
+                    "--locked",
+                    "--offline",
+                    "--no-dev",
+                    "--no-install-project",
+                    "--python",
+                    str(python),
+                ],
+                cwd=repo_root,
+                env={**os.environ, "UV_PROJECT_ENVIRONMENT": str(venv)},
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            subprocess.run(
+                [
+                    uv,
+                    "pip",
+                    "install",
+                    "--offline",
+                    "--python",
+                    str(python),
+                    "--no-deps",
+                    str(wheel),
+                ],
                 check=True,
                 capture_output=True,
                 text=True,

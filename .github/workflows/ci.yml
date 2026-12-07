@@ -134,7 +134,8 @@ jobs:
       - name: Smoke installed console scripts
         run: |
           python -m venv /tmp/quality-runner-smoke
-          /tmp/quality-runner-smoke/bin/python -m pip install --no-deps dist/*.whl
+          UV_PROJECT_ENVIRONMENT=/tmp/quality-runner-smoke uv sync --locked --no-dev --no-install-project --python /tmp/quality-runner-smoke/bin/python
+          uv pip install --python /tmp/quality-runner-smoke/bin/python --no-deps dist/*.whl
           /tmp/quality-runner-smoke/bin/quality-runner --version
           /tmp/quality-runner-smoke/bin/quality-runner doctor --json
           /tmp/quality-runner-smoke/bin/quality-runner release-smoke --json

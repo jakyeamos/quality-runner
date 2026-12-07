@@ -5,9 +5,9 @@ from typing import Any
 
 from quality_runner.code_quality_api_rules import api_contract_findings, api_line_findings
 from quality_runner.code_quality_findings import finding
+from quality_runner.code_quality_nesting import nesting_findings
 from quality_runner.code_quality_paths import (
     has_motion_without_reduced_motion,
-    is_deep_nesting,
     is_javascript_source_file,
     is_router_path,
     is_source_file,
@@ -41,45 +41,27 @@ def _scan_file(
 ) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     is_javascript_source = is_javascript_source_file(relative_path)
-    block_depth = 0
+    if "simplify" not in disabled_groups and is_javascript_source:
+        findings.extend(nesting_findings(relative_path, text, lines))
     loop_depth = 0
     for index, line in enumerate(lines, start=1):
         stripped = line.strip()
-        if "simplify" not in disabled_groups and is_javascript_source:
-            if is_deep_nesting(stripped, block_depth):
-                findings.append(
-                    finding(
-                        category="simplify",
-                        severity="warning",
-                        confidence="medium",
-                        file=relative_path,
-                        line=index,
-                        rule_id="deep-nesting",
-                        evidence=line,
-                        expected_improvement=(
-                            "Flatten guard clauses, extract decision helpers, or split rendering branches."
-                        ),
-                        risk="Deeply nested flow is hard to review and easy to change incorrectly.",
-                        verification=verification_for_path(relative_path),
-                        remediation_bucket="simplification and shrink pass",
-                    )
+        if "simplify" not in disabled_groups and is_javascript_source and nested_ternary(line):
+            findings.append(
+                finding(
+                    category="simplify",
+                    severity="warning",
+                    confidence="high",
+                    file=relative_path,
+                    line=index,
+                    rule_id="nested-ternary",
+                    evidence=line,
+                    expected_improvement="Replace nested ternaries with named branches or helpers.",
+                    risk="Nested ternaries hide branch behavior.",
+                    verification=verification_for_path(relative_path),
+                    remediation_bucket="simplification and shrink pass",
                 )
-            if nested_ternary(line):
-                findings.append(
-                    finding(
-                        category="simplify",
-                        severity="warning",
-                        confidence="high",
-                        file=relative_path,
-                        line=index,
-                        rule_id="nested-ternary",
-                        evidence=line,
-                        expected_improvement="Replace nested ternaries with named branches or helpers.",
-                        risk="Nested ternaries hide branch behavior.",
-                        verification=verification_for_path(relative_path),
-                        remediation_bucket="simplification and shrink pass",
-                    )
-                )
+            )
 
         if "harden" not in disabled_groups:
             findings.extend(harden_findings(relative_path, line, index))
@@ -107,7 +89,6 @@ def _scan_file(
         if is_javascript_source:
             if stripped.startswith(("for ", "for(", "for await", "while ", "while(")):
                 loop_depth += 1
-            block_depth = max(0, block_depth + line.count("{") - line.count("}"))
             if stripped.startswith("}") and loop_depth > 0:
                 loop_depth -= 1
 
