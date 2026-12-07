@@ -42,6 +42,19 @@ skill-pack rules, dynamic families, three-class behavior evidence, and policy
 promotion. An ordinary scanner test does not by itself qualify a rule for
 prevention.
 
+### UI state precision
+
+Collection-state analysis distinguishes literal rendering slots from dynamic
+collections. Fixed literal arrays, including locally resolved constant bindings,
+do not become remote collections merely because a component has a singleton
+query. Mutated, shadowed, or unknown bindings remain candidates. Empty-state
+checks inspect the owning function, without a line-distance cutoff, and recognize
+explicit empty-state components and zero-length guards. Unsupported syntax retains
+the conservative text heuristic; this is not a full cross-component dataflow proof.
+Hidden-reveal observations match zero opacity, not visible fractional opacity.
+Rule IDs, severities, and enforcement thresholds remain unchanged. Historical
+reports remain immutable; rerun the scanner to obtain current findings.
+
 ### Control-flow nesting
 
 The `deep-nesting` advisory uses bundled Tree-sitter JavaScript, TypeScript,

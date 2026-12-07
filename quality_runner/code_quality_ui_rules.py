@@ -5,6 +5,7 @@ from typing import Any
 
 from quality_runner.code_quality_findings import finding
 from quality_runner.code_quality_paths import is_ui_file, verification_for_path
+from quality_runner.code_quality_ui_context import collection_maps
 
 _finding = finding
 _is_ui_file = is_ui_file
@@ -120,7 +121,10 @@ def _ui_structural_findings(
         (
             "risky-hidden-reveal",
             bool(
-                re.search(r"\b(?:opacity\s*:\s*0|visibility\s*:\s*hidden|display\s*:\s*none)", line)
+                re.search(
+                    r"\b(?:opacity\s*:\s*0(?:\.0+)?(?![\w.%])|visibility\s*:\s*hidden|display\s*:\s*none)",
+                    line,
+                )
             ),
             "Ensure reveal animations enhance visible content rather than gating it.",
             "Hidden default content can ship blank in paused/headless renderers.",
@@ -197,13 +201,9 @@ def _ui_file_level_findings(
                 "Data-backed UI without error handling strands users on failed requests.",
             )
         )
-    map_line = _first_data_backed_map_line(relative_path, text, lines)
-    if map_line is not None and not re.search(
-        r"\b(?:empty|no results|no items|length\s*===\s*0|length\s*<\s*1)\b",
-        text,
-        re.IGNORECASE,
-    ):
-        line_number, evidence = map_line
+    for line_number, evidence, context in _data_backed_maps(relative_path, text, lines):
+        if _has_empty_state(context):
+            continue
         findings.append(
             _ui_state_finding(
                 relative_path,
@@ -361,19 +361,39 @@ def _fetches_ui_data(relative_path: str, text: str) -> bool:
     return is_client_surface and has_client_fetch
 
 
-def _first_data_backed_map_line(
+def _has_empty_state(text: str) -> bool:
+    return (
+        re.search(
+            r"\b(?:empty|no results|no items|length\s*===?\s*0|length\s*<\s*1)\b|"
+            r"<\s*(?:EmptyState|NoResults)\b|!\s*[\w$.?]+\.length\b",
+            text,
+            re.IGNORECASE,
+        )
+        is not None
+    )
+
+
+def _data_backed_maps(
     relative_path: str, text: str, lines: list[str]
-) -> tuple[int, str] | None:
+) -> list[tuple[int, str, str]]:
     if not _fetches_ui_data(relative_path, text):
-        return None
+        return []
+    maps = collection_maps(text)
+    if maps is not None:
+        return [
+            (line, lines[line - 1], context)
+            for line, receiver, context in maps
+            if not _looks_static_collection(receiver)
+        ]
+    # Unsupported syntax retains the prior conservative heuristic.
     for index, line in enumerate(lines, start=1):
         if ".map(" not in line or "Array.from" in line:
             continue
         receiver = _map_receiver(line)
         if receiver and _looks_static_collection(receiver):
             continue
-        return index, line
-    return None
+        return [(index, line, text)]
+    return []
 
 
 def _fetches_ui_text(text: str) -> bool:

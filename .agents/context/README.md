@@ -46,3 +46,8 @@ visible rather than being suppressed.
 JavaScript/TypeScript nesting analysis uses locked Tree-sitter runtime grammars.
 See `docs/cli.md` for depth semantics and parse-uncertainty reporting, and
 `tests/test_code_quality_nesting.py` for the behavioral fixtures.
+
+UI source heuristics use syntax context for fixed collection slots and owning
+function empty states. See `docs/cli.md` and
+`tests/test_code_quality_ui_precision.py`; unsupported syntax keeps conservative
+fallback behavior. No UI rule thresholds or severity contracts change.

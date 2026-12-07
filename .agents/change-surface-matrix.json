@@ -5,6 +5,18 @@
   "last_reviewed": "2026-12-07",
   "change_records": [
     {
+      "id": "ui-detector-precision-20261207",
+      "status": "implemented",
+      "owner": "quality-runner-maintainers",
+      "affected_surfaces": ["quality-engine", "matrix-maintenance"],
+      "contracts": ["UI rule IDs, severity, and thresholds unchanged; syntax scopes collection-state evidence"],
+      "documentation": ["docs/cli.md", ".agents/context/README.md"],
+      "tests": ["tests/test_code_quality_ui_precision.py"],
+      "evidence": ["uv run --locked pytest -q tests/test_code_quality_ui_precision.py tests/test_code_quality.py"],
+      "projections": ["code-quality-scan.json", "CLI/MCP findings"],
+      "no_impact_reason": "Existing parser dependency reused. No schema, workflow, service activation, or consumer feed changes. Historical reports require a fresh scan; no findings or enforcement baselines are rewritten."
+    },
+    {
       "id": "syntax-aware-nesting-20261207",
       "status": "implemented",
       "owner": "quality-runner-maintainers",
