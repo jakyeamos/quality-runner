@@ -1,6 +1,6 @@
 # Coding and artifact conventions
 
-Last reviewed: 2026-08-02
+Last reviewed: 2026-12-08
 
 - Target Python 3.12 or newer and preserve the locked `uv` environment.
 - Add explicit public return types and typed boundaries for new production
@@ -18,3 +18,8 @@ Last reviewed: 2026-08-02
   artifact schemas, safety boundaries, and confirmed regressions.
 - Keep compatibility aliases working until their documented removal condition
   is reached. Update the CLI and artifact documentation with contract changes.
+
+Shared internal boundaries live in `collection_types.py` (container shape),
+`json_types.py` (decoded JSON operations), and `cli_parser_contract.py`
+(parser registration). Preserve builtin container semantics, malformed JSON
+error categories, and compatibility aliases when refining their types.

@@ -2,8 +2,38 @@
   "schema_version": "change-surface-matrix/v1",
   "subject": {"kind": "repository", "id": "quality-runner"},
   "owner": "quality-runner-maintainers",
-  "last_reviewed": "2026-08-26",
+  "last_reviewed": "2026-12-08",
   "change_records": [
+    {
+      "id": "shared-gate-repair-20261208",
+      "status": "implemented",
+      "owner": "quality-runner-maintainers",
+      "affected_surfaces": [
+        "quality-engine",
+        "ci-and-release",
+        "matrix-maintenance"
+      ],
+      "no_impact_reason": "Behavior-preserving container and decoded-JSON typing, parser registration protocols, and compatibility aliases remediate strict diagnostics. Targeted development dependency lock updates repair the dependency audit. Public CLI options, artifact schemas, adapter classifications, execution permissions, certified standard-mode scope, strict zero baseline, and release predicates remain unchanged. Review refresh preserves the existing surface inventory and validation requirements.",
+      "documentation": [
+        ".agents/context/commands.md",
+        ".agents/context/conventions.md"
+      ],
+      "tests": [
+        "tests/test_typing_boundaries.py",
+        "tests/test_environment_contract.py",
+        "tests/test_change_matrix_maturity.py",
+        "tests/test_release_boundary.py"
+      ],
+      "evidence": [
+        "uv run --locked pytest -q",
+        "uv run --locked python scripts/run_pytest_with_lcov.py",
+        "uv run --locked python scripts/check_strict_baseline.py",
+        "uv run --locked pip-audit"
+      ],
+      "projections": [
+        "Internal package type boundaries; no new external projection or global installation."
+      ]
+    },
     {
       "id": "canonical-rule-registry-20260923",
       "status": "implemented",
