@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.agent_usability_scoring import applicable_agent_usability_scores
 from quality_runner.fleet.cache_design import public_cache_design_projection
 from quality_runner.fleet.maturity_coverage import project_audit_coverage
@@ -51,7 +52,7 @@ def repository_projection(repository: dict[str, Any], finding: dict[str, Any]) -
                     for evidence in _objects(item.get("evidence"))
                     if evidence.get("schema") == "quality-runner-cache-design-assessment-v1"
                 ),
-                {},
+                None,
             )
             if assessment:
                 cache_design = public_cache_design_projection(assessment)
@@ -181,7 +182,7 @@ def _applicability(item: Mapping[str, Any], status: str) -> str:
 
 
 def _target_state_projection(value: object) -> dict[str, Any]:
-    state = value if isinstance(value, dict) else {}
+    state = value if is_object_dict(value) else {}
     allowed = (
         "status",
         "reason",
@@ -203,10 +204,10 @@ def _required_string(value: Mapping[str, Any], key: str) -> str:
 
 
 def _object(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+    return cast(dict[str, Any], value) if is_object_dict(value) else {}
 
 
 def _objects(value: object) -> list[dict[str, Any]]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
-    return [cast(dict[str, Any], item) for item in value if isinstance(item, dict)]
+    return [cast(dict[str, Any], item) for item in value if is_object_dict(item)]

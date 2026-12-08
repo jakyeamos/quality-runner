@@ -5,7 +5,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.contracts import FRESHNESS_DAYS, MAX_DOCUMENT_BYTES, relative_path
+from quality_runner.json_types import JsonValue
 
 EVIDENCE_SCHEMA = "quality-runner-environment-legibility/v1"
 EVIDENCE_CONTRACT_PATHS = (
@@ -57,7 +59,7 @@ def load_dimension_evidence(root: Path, as_of: str) -> dict[str, Any]:
             raise ValueError("contract path is a symlink")
         if path.stat().st_size > MAX_DOCUMENT_BYTES:
             raise ValueError("contract exceeds the bounded audit size")
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, json.JSONDecodeError) as error:
         return _invalid_contract(display_path, str(error))
     if not isinstance(payload, dict):
@@ -73,7 +75,7 @@ def load_dimension_evidence(root: Path, as_of: str) -> dict[str, Any]:
         return _invalid_contract(display_path, "contract freshness is unknown")
     status = "stale" if current - reviewed > timedelta(days=FRESHNESS_DAYS) else "current"
     dimensions = payload.get("dimensions")
-    if not isinstance(dimensions, dict):
+    if not is_object_dict(dimensions):
         return _invalid_contract(display_path, "dimensions must be an object")
     return {
         "status": status,
@@ -102,10 +104,10 @@ def assess_dimension_evidence(
             message="Structured evidence is present but the repository contract is invalid.",
             evidence=list(contract.get("evidence", [])),
         )
-    if not isinstance(dimensions, dict) or dimension not in dimensions:
+    if not is_object_dict(dimensions) or dimension not in dimensions:
         return None
     item = dimensions.get(dimension)
-    if not isinstance(item, dict):
+    if not is_object_dict(item):
         return _incomplete(contract_path, "dimension entry must be an object")
 
     evidence: list[dict[str, str]] = [
@@ -123,7 +125,7 @@ def assess_dimension_evidence(
             evidence.append({"path": value, "detail": "referenced repository evidence"})
 
     validation = item.get("validation")
-    if not isinstance(validation, list) or not validation:
+    if not is_object_list(validation) or not validation:
         problems.append("validation assertions are missing")
     else:
         for entry in validation:
@@ -135,9 +137,9 @@ def assess_dimension_evidence(
 
     automation = item.get("automation")
     automated = False
-    if automation is not None and not isinstance(automation, list):
+    if automation is not None and not is_object_list(automation):
         problems.append("automation assertions must be a list")
-    elif isinstance(automation, list) and automation:
+    elif is_object_list(automation) and automation:
         automated = True
         for entry in automation:
             result = _validate_assertion(root, entry, automation=True)
@@ -184,7 +186,7 @@ def _validate_assertion(
     automation: bool,
 ) -> dict[str, str] | str:
     label = "automation" if automation else "validation"
-    if not isinstance(entry, dict):
+    if not is_object_dict(entry):
         return f"{label} assertion must be an object"
     value = entry.get("path")
     terms = _string_list(entry.get("contains"))
@@ -259,7 +261,7 @@ def _result(
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [item for item in value if isinstance(item, str) and item.strip()]
 

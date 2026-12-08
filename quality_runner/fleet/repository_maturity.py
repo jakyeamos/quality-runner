@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.maturity_model_contract import (
     PILLAR_DEFINITIONS,
     REPOSITORY_MATURITY_SCHEMA,
@@ -233,7 +234,7 @@ def pillar_means(models: Sequence[Mapping[str, Any]]) -> dict[str, float | None]
     values: dict[str, list[float]] = {str(item["id"]): [] for item in PILLAR_DEFINITIONS}
     for model in models:
         for pillar in model.get("pillars", []):
-            if not isinstance(pillar, dict):
+            if not is_object_dict(pillar):
                 continue
             pillar_id = str(pillar.get("id", ""))
             score = pillar.get("score")

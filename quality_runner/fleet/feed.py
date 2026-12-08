@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.audit import fleet_replay_payload, resolve_artifact_root
 from quality_runner.fleet.mac_control_artifacts import (
     mac_control_replay_payload,
@@ -21,6 +22,7 @@ from quality_runner.fleet.maturity_feed import (
     build_maturity_feed,
     publish_maturity_feed,
 )
+from quality_runner.json_types import JsonValue
 
 
 def fleet_feed_payload(
@@ -95,11 +97,11 @@ def fleet_feed_payload(
             checkpoint_state = _read_object(artifact_root / "inventory.json").get(
                 "maturity_checkpoint"
             )
-        if isinstance(checkpoint_state, dict) and checkpoint_state.get("status") == "blocked":
+        if is_object_dict(checkpoint_state) and checkpoint_state.get("status") == "blocked":
             raise MaturityFeedError(
                 "the QR audit's coordinated Mac Control lane is blocked; maturity feed was not published"
             )
-        if isinstance(checkpoint_state, dict) and checkpoint_state.get("status") not in {
+        if is_object_dict(checkpoint_state) and checkpoint_state.get("status") not in {
             None,
             "not_requested",
             "not_applicable",
@@ -141,7 +143,7 @@ def _read_object(path: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file():
         return {}
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}

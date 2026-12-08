@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet import audit_coverage
 from quality_runner.fleet.agent_usability_scoring import applicable_agent_usability_scores
 from quality_runner.fleet.contracts import DIMENSIONS, digest, standard_dimensions
@@ -44,7 +45,7 @@ def build_fleet_summary(
         dynamic_result = result.get("dynamic")
         dynamic_state = (
             str(dynamic_result.get("status", "unknown"))
-            if isinstance(dynamic_result, dict)
+            if is_object_dict(dynamic_result)
             else "unknown"
         )
         for finding in result.get("findings", []):
@@ -68,7 +69,7 @@ def build_fleet_summary(
             dimension = str(score_record["dimension"])
             status = str(score_record["status"])
             dimension_scores.setdefault(dimension, []).append(float(score_record["score"]))
-        if isinstance(dynamic_result, dict):
+        if is_object_dict(dynamic_result):
             state = dynamic_state
             if dynamic_result.get("selected") is True:
                 dynamic_counts["selected"] += 1
@@ -113,6 +114,23 @@ def build_fleet_summary(
         unresolved_gaps=unresolved_gaps,
         population_coverage=resolved_population,
     )
+    methodology: dict[str, str | bool] = {
+        "rubric": (
+            "0 unknown, 1 ad hoc, 2 defined, 3 enforced, 4 newcomer verified"
+            if standard == "developer-legibility"
+            else "0 absent, 1 informal, 2 discoverable, 3 executable/currently validated, 4 maintained/routed/automatically checked"
+        ),
+        "unknown_evidence_is_not_green": True,
+        "not_applicable_requires_bounded_evidence": True,
+        "dynamic_scope": (
+            "every eligible repository"
+            if dynamic and not changed_only
+            else "changed, new, dirty, priority, stale, failed, or incomplete evidence only"
+        ),
+        "target_branch_policy": "explicit override, dev, documented fallback, locally verified remote default, or sole local branch; no maturity-based branch selection",
+        "audit_coverage_policy": "canonical findings remain exact-target evidence; unfolded branches, detached commits, and dirty worktrees qualify comparison and publication readiness",
+        "source_checkouts_modified": False,
+    }
     summary = {
         "schema": "quality-runner-fleet-summary-v0.1",
         "status": "completed",
@@ -148,23 +166,7 @@ def build_fleet_summary(
         "confidence_limitations": confidence_limitations,
         "population_coverage": resolved_population,
         "unresolved_measurement_gaps": unresolved_gaps,
-        "methodology": {
-            "rubric": (
-                "0 unknown, 1 ad hoc, 2 defined, 3 enforced, 4 newcomer verified"
-                if standard == "developer-legibility"
-                else "0 absent, 1 informal, 2 discoverable, 3 executable/currently validated, 4 maintained/routed/automatically checked"
-            ),
-            "unknown_evidence_is_not_green": True,
-            "not_applicable_requires_bounded_evidence": True,
-            "dynamic_scope": (
-                "every eligible repository"
-                if dynamic and not changed_only
-                else "changed, new, dirty, priority, stale, failed, or incomplete evidence only"
-            ),
-            "target_branch_policy": "explicit override, dev, documented fallback, locally verified remote default, or sole local branch; no maturity-based branch selection",
-            "audit_coverage_policy": "canonical findings remain exact-target evidence; unfolded branches, detached commits, and dirty worktrees qualify comparison and publication readiness",
-            "source_checkouts_modified": False,
-        },
+        "methodology": methodology,
         "provenance_hash": digest(
             {
                 "audit_id": audit_id,
@@ -181,7 +183,7 @@ def build_fleet_summary(
     }
     if standard is not None:
         summary["standard"] = standard
-        summary["methodology"]["standard_scope"] = (
+        methodology["standard_scope"] = (
             f"Only the {standard!r} standard was assessed; this snapshot is not a complete "
             "fleet maturity verdict."
         )

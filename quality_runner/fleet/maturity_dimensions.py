@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import DEPLOYMENT_MARKERS, DIMENSION_TERMS
 from quality_runner.fleet.maturity_dimension_support import (
     assessment as _assessment,
@@ -331,14 +332,14 @@ def _governance_assessments(
     )
     license_terms = _matched_terms(text, DIMENSION_TERMS["license_contribution"])
     origin = repository.get("identity_provenance")
-    has_origin = isinstance(origin, dict) and bool(origin.get("normalized_origin"))
+    has_origin = is_object_dict(origin) and bool(origin.get("normalized_origin"))
     scope_attestation = repository.get("scope_attestation")
     distribution = (
-        scope_attestation.get("distribution") if isinstance(scope_attestation, dict) else None
+        scope_attestation.get("distribution") if is_object_dict(scope_attestation) else None
     )
-    visibility = distribution.get("visibility") if isinstance(distribution, dict) else None
+    visibility = distribution.get("visibility") if is_object_dict(distribution) else None
     distribution_evidence: list[dict[str, str]] = []
-    if isinstance(distribution, dict) and visibility in {"public", "private", "local"}:
+    if is_object_dict(distribution) and visibility in {"public", "private", "local"}:
         distribution_evidence.append(
             {
                 "path": "fleet scope manifest",
@@ -392,7 +393,7 @@ def _governance_assessments(
 
 def _web_assessments(root: Path, config: dict[str, Any], as_of: str) -> dict[str, dict[str, Any]]:
     web_config = config.get("web_readiness")
-    configured = dict(web_config) if isinstance(web_config, dict) else {}
+    configured = dict(web_config) if is_object_dict(web_config) else {}
     if configured.get("applicability") == "not_applicable" or not has_web_surface(root):
         reason = str(configured.get("reason") or "No supported web source surface was detected.")
         return {
@@ -411,7 +412,7 @@ def _web_assessments(root: Path, config: dict[str, Any], as_of: str) -> dict[str
         config={"web_readiness": configured},
         generated_at=as_of,
     )
-    checks = [item for item in report.get("checks", []) if isinstance(item, dict)]
+    checks = [item for item in report.get("checks", []) if is_object_dict(item)]
     groups = {
         "accessibility": {
             "document_language",
@@ -430,7 +431,7 @@ def _web_assessments(root: Path, config: dict[str, Any], as_of: str) -> dict[str
 
 
 def _web_check_assessment(
-    checks: list[dict[str, Any]], identifiers: set[str], dimension: str
+    checks: list[dict[object, object]], identifiers: set[str], dimension: str
 ) -> dict[str, Any]:
     selected = [item for item in checks if item.get("id") in identifiers]
     if not selected:

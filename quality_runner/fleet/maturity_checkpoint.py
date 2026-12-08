@@ -11,6 +11,7 @@ from typing import Any
 from quality_runner.artifacts import prepare_safe_directory, write_json
 from quality_runner.fleet.contracts import digest, stable_id
 from quality_runner.fleet.maturity_feed import validate_maturity_feed
+from quality_runner.json_types import JsonValue
 
 MATURITY_CHECKPOINT_SCHEMA = "quality-runner-maturity-checkpoint/v1"
 MATURITY_CHECKPOINT_RELATIVE_PATH = Path("current") / "maturity-checkpoint.json"
@@ -267,11 +268,11 @@ def _required_string(value: Mapping[str, Any], key: str) -> str:
     return candidate
 
 
-def _object(value: object) -> dict[str, Any]:
+def _object(value: JsonValue) -> dict[str, Any]:
     return dict(value) if isinstance(value, dict) else {}
 
 
-def _objects(value: object) -> list[dict[str, Any]]:
+def _objects(value: JsonValue) -> list[dict[str, Any]]:
     return (
         [dict(item) for item in value if isinstance(item, dict)] if isinstance(value, list) else []
     )

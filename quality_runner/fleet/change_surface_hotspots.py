@@ -4,7 +4,7 @@ import re
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from quality_runner.fleet.contracts import relative_path
 
@@ -51,6 +51,17 @@ _STRING_LITERAL = re.compile(
 )
 
 
+class Hotspot(TypedDict):
+    path: str
+    risk_score: float
+    evidence_families: list[str]
+    commit_count: int
+    cochange_partner_count: int
+    fan_in: int
+    fan_out: int
+    repeated_literal_count: int
+
+
 def assess_change_surface_hotspots(root: Path, as_of: str) -> dict[str, Any]:
     """Audit repository-wide change amplification without changing the checkout.
 
@@ -87,7 +98,7 @@ def assess_change_surface_hotspots(root: Path, as_of: str) -> dict[str, Any]:
     fan_in, fan_out = _dependency_counts(resolved_root, source_files, source_paths)
     repeated_literals = _repeated_literals(resolved_root, source_files)
     families = _hotspot_families(commit_counts, cochange, fan_in, fan_out, repeated_literals)
-    hotspots = []
+    hotspots: list[Hotspot] = []
     for path, family_values in families.items():
         if len(family_values) < 2:
             continue
