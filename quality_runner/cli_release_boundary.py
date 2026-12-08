@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.release_boundary import (
     DEFAULT_REPORT_PATH,
     release_boundary_payload,
@@ -11,7 +12,7 @@ from quality_runner.release_boundary import (
 
 
 def add_release_boundary_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "release-boundary",

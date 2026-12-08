@@ -12,6 +12,7 @@ from quality_runner.application.audit_v1_artifacts import (
 from quality_runner.application.read_only_audit import analyze_read_only_audit
 from quality_runner.artifacts import prepare_artifact_dir
 from quality_runner.cache_modes import CacheMode
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.core.audit_contracts import (
     AnalysisMode,
     AuditPayload,
@@ -20,6 +21,7 @@ from quality_runner.core.audit_contracts import (
     ScanExclusionOverlay,
 )
 from quality_runner.git_branches import prepare_scan_branch
+from quality_runner.json_types import JsonValue
 from quality_runner.progress import ProgressCallback
 from quality_runner.workflow_helpers import combined_warnings
 from quality_runner.workflow_internal import generated_run_id
@@ -250,13 +252,11 @@ def _module_status_from_artifacts(artifact_paths: dict[str, str]) -> dict[str, A
     if not isinstance(path, str) or not path:
         return {}
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    module_status = (
-        cast(dict[str, Any], payload).get("module_status") if isinstance(payload, dict) else None
-    )
-    return cast(dict[str, Any], module_status) if isinstance(module_status, dict) else {}
+    module_status = payload.get("module_status") if isinstance(payload, dict) else None
+    return module_status if isinstance(module_status, dict) else {}
 
 
 def _module_timings_from_artifacts(artifact_paths: dict[str, str]) -> dict[str, Any]:
@@ -264,7 +264,7 @@ def _module_timings_from_artifacts(artifact_paths: dict[str, str]) -> dict[str, 
     if not isinstance(path, str) or not path:
         return {}
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     timings = payload.get("module_timings") if isinstance(payload, dict) else None
@@ -290,13 +290,13 @@ def _skill_review_from_analysis(
 def _analysis_coverage(analysis: Any) -> dict[str, Any]:
     code_quality_scan = _legacy_payload(analysis.code_quality_scan)
     deferred_checks = code_quality_scan.get("deferred_checks")
-    if not isinstance(deferred_checks, list):
+    if not is_object_list(deferred_checks):
         deferred_checks = []
     summary = code_quality_scan.get("summary")
-    scan_budget = summary.get("scan_budget") if isinstance(summary, dict) else None
-    budget_exceeded = isinstance(scan_budget, dict) and scan_budget.get("budget_exceeded") is True
+    scan_budget = summary.get("scan_budget") if is_object_dict(summary) else None
+    budget_exceeded = is_object_dict(scan_budget) and scan_budget.get("budget_exceeded") is True
     performance = getattr(analysis, "performance", None)
-    performance_partial = isinstance(performance, dict) and performance.get("status") == "partial"
+    performance_partial = is_object_dict(performance) and performance.get("status") == "partial"
     partial = (
         code_quality_scan.get("coverage") == "partial"
         or bool(deferred_checks)
@@ -305,7 +305,7 @@ def _analysis_coverage(analysis: Any) -> dict[str, Any]:
     )
     return {
         "status": "partial" if partial else "complete",
-        "deferred_checks": [item for item in deferred_checks if isinstance(item, dict)],
+        "deferred_checks": [item for item in deferred_checks if is_object_dict(item)],
         "scan_budget_exceeded": budget_exceeded,
         "performance_budget_exceeded": performance_partial,
     }

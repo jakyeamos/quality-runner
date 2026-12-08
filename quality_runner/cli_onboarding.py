@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.onboarding import onboarding_check_payload, write_onboarding_report
 
 DEFAULT_MATRIX_PATH = Path.home() / ".agents" / "repository-onboarding-change-matrix.json"
@@ -12,7 +13,7 @@ DEFAULT_EVIDENCE_PATH = Path(".quality-runner/onboarding-evidence.json")
 
 
 def add_onboarding_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "onboarding",

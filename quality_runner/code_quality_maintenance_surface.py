@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from quality_runner.branch_diff import BRANCH_DIFF_SCOPE_BASIS
-from quality_runner.code_quality_findings import _finding
+from quality_runner.code_quality_findings import finding as _finding
 from quality_runner.maintenance_surface import (
     MAINTENANCE_SURFACE_SCHEMA,
     WORKTREE_REF,

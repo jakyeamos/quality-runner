@@ -5,6 +5,8 @@ from numbers import Real
 from pathlib import PurePosixPath
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 CACHE_DESIGN_CLASSES = {
     "tool_cache",
     "build_output",
@@ -31,7 +33,7 @@ _KNOWN_DISPOSABLE_PATHS = {
 def parse_cache_design_section(value: object, warnings: list[dict[str, str]]) -> dict[str, Any]:
     if value is None:
         return {}
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         warnings.append(_warning("quality_runner.cache_design must be a table"))
         return {}
     parsed_section: dict[str, Any] = {}
@@ -52,8 +54,8 @@ def parse_cache_design_section(value: object, warnings: list[dict[str, str]]) ->
     measurement_max_seconds = value.get("measurement_max_seconds")
     if measurement_max_seconds is not None:
         if (
-            not isinstance(measurement_max_seconds, Real)
-            or isinstance(measurement_max_seconds, bool)
+            isinstance(measurement_max_seconds, bool)
+            or not isinstance(measurement_max_seconds, Real)
             or not math.isfinite(float(measurement_max_seconds))
             or measurement_max_seconds <= 0
         ):
@@ -67,7 +69,7 @@ def parse_cache_design_section(value: object, warnings: list[dict[str, str]]) ->
     paths = value.get("paths")
     if paths is None:
         return {**parsed_section, "paths": []}
-    if not isinstance(paths, list):
+    if not is_object_list(paths):
         warnings.append(_warning("quality_runner.cache_design.paths must be a list of tables"))
         return {**parsed_section, "paths": []}
 
@@ -75,7 +77,7 @@ def parse_cache_design_section(value: object, warnings: list[dict[str, str]]) ->
     seen: set[str] = set()
     for index, item in enumerate(paths):
         field = f"quality_runner.cache_design.paths[{index}]"
-        if not isinstance(item, dict):
+        if not is_object_dict(item):
             warnings.append(_warning(f"{field} must be a table"))
             continue
         path = item.get("path")

@@ -5,11 +5,12 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner.behavior_receipts import record_edge_trace, verify_behavior_command
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.fleet.behavior_contract import EDGE_ENVIRONMENTS, EDGE_SURFACES
 
 
 def add_behavior_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "behavior", help="Run declared behavior validators and write immutable receipts"

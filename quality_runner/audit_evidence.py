@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 
 def analysis_evidence_findings(
     code_quality_scan: dict[str, Any] | None,
@@ -47,8 +49,8 @@ def analysis_evidence_findings(
         )
 
     summary = code_quality_scan.get("summary")
-    scan_budget = summary.get("scan_budget") if isinstance(summary, dict) else None
-    if isinstance(scan_budget, dict) and scan_budget.get("budget_exceeded") is True:
+    scan_budget = summary.get("scan_budget") if is_object_dict(summary) else None
+    if is_object_dict(scan_budget) and scan_budget.get("budget_exceeded") is True:
         skipped = scan_budget.get("skipped_text_files")
         skipped_count = skipped if isinstance(skipped, int) and not isinstance(skipped, bool) else 0
         findings.append(
@@ -89,7 +91,7 @@ def package_manager_preflight_findings(
 ) -> list[dict[str, Any]]:
     if not isinstance(package_manager_preflight, dict):
         return []
-    grouped: dict[str, list[dict[str, Any]]] = {}
+    grouped: dict[str, list[dict[object, object]]] = {}
     for warning in _dict_items(package_manager_preflight.get("warnings")):
         code = warning.get("code")
         if isinstance(code, str) and code:
@@ -127,7 +129,7 @@ def package_manager_preflight_findings(
 
 
 def _skill_review_obligation_findings(
-    coverage: list[dict[str, Any]],
+    coverage: list[dict[object, object]],
     *,
     agent_review_mode: str | None,
 ) -> list[dict[str, Any]]:
@@ -190,8 +192,8 @@ def _skill_review_obligation_findings(
     return findings
 
 
-def _dict_items(value: object) -> list[dict[str, Any]]:
-    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+def _dict_items(value: object) -> list[dict[object, object]]:
+    return [item for item in value if is_object_dict(item)] if is_object_list(value) else []
 
 
 def _string_or_default(value: object, default: str) -> str:

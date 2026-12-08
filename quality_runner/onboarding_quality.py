@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 GATE_VERIFICATION_SCHEMA = "quality-runner-gate-verification-v0.2"
 MAX_EVIDENCE_BYTES = 2 * 1024 * 1024
 
@@ -152,9 +154,9 @@ def _gate_receipt_violations(
         [
             cast(dict[str, Any], gate)
             for gate in cast(list[object], receipt.get("gates"))
-            if isinstance(gate, dict)
+            if is_object_dict(gate)
         ]
-        if isinstance(receipt.get("gates"), list)
+        if is_object_list(receipt.get("gates"))
         else []
     )
     required = [gate for gate in gates if gate.get("enforcement") != "advisory"]
@@ -202,7 +204,7 @@ def _read_object(path: Path, *, label: str) -> tuple[dict[str, Any], list[dict[s
         return {}, [
             {"rule": f"{label.replace(' ', '-')}-invalid", "path": str(path), "error": str(error)}
         ]
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         return {}, [{"rule": f"{label.replace(' ', '-')}-not-object", "path": str(path)}]
     return cast(dict[str, Any], value), []
 
@@ -229,22 +231,22 @@ def _has_symlink_component(root: Path, path: Path) -> bool:
 
 def _records_by_id(value: object) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return result
-    for raw in cast(list[object], value):
-        if isinstance(raw, dict) and isinstance(raw.get("id"), str):
+    for raw in value:
+        if is_object_dict(raw) and isinstance(raw.get("id"), str):
             result[str(raw["id"])] = cast(dict[str, Any], raw)
     return result
 
 
 def _object(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+    return cast(dict[str, Any], value) if is_object_dict(value) else {}
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
-    return [item for item in cast(list[object], value) if isinstance(item, str) and item]
+    return [item for item in value if isinstance(item, str) and item]
 
 
 def _nonempty_string(value: object) -> bool:

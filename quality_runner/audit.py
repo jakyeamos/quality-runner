@@ -9,6 +9,7 @@ from quality_runner.audit_evidence import (
 )
 from quality_runner.capability_state import BLOCKING_CAPABILITIES
 from quality_runner.code_quality_findings import CATEGORY_ORDER
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.finding_quality import compute_finding_quality, compute_leverage
 from quality_runner.findings import AUDIT_REPORT_SCHEMA
 from quality_runner.resolution import apply_audit_resolutions
@@ -71,7 +72,7 @@ def render_audit_markdown(report: dict[str, Any]) -> str:
     ]
 
     findings = report.get("findings")
-    if isinstance(findings, list) and findings:
+    if is_object_list(findings) and findings:
         for finding in _dict_list(cast(object, findings)):
             lines.extend(
                 [
@@ -137,7 +138,7 @@ def _missing_capability_findings(
     standards_packet: dict[str, Any],
 ) -> list[dict[str, Any]]:
     missing = capability_map.get("missing")
-    if not isinstance(missing, list):
+    if not is_object_list(missing):
         return []
 
     findings: list[dict[str, Any]] = []
@@ -210,7 +211,7 @@ def _standards_requirement_findings(
     scan: dict[str, Any],
 ) -> list[dict[str, Any]]:
     requirements = standards_packet.get("requirements")
-    if not isinstance(requirements, list):
+    if not is_object_list(requirements):
         return []
 
     findings: list[dict[str, Any]] = []
@@ -242,10 +243,10 @@ def _standards_requirement_findings(
 
 
 def _code_quality_findings(code_quality_scan: dict[str, Any] | None) -> list[dict[str, Any]]:
-    if not isinstance(code_quality_scan, dict):
+    if not is_object_dict(code_quality_scan):
         return []
     findings = code_quality_scan.get("findings")
-    if not isinstance(findings, list):
+    if not is_object_list(findings):
         return []
 
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -348,7 +349,7 @@ def _structural_rule_metadata(representative: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, str) and value:
             metadata[field] = value
     evidence_needed = typed_representative.get("evidence_needed")
-    if isinstance(evidence_needed, list) and all(
+    if is_object_list(evidence_needed) and all(
         isinstance(item, str) and item for item in evidence_needed
     ):
         metadata["evidence_needed"] = evidence_needed
@@ -408,7 +409,7 @@ def _structural_evidence(group: list[dict[str, Any]]) -> list[str]:
 
 def _warnings(payload: dict[str, Any]) -> list[dict[str, str]]:
     warnings = payload.get("warnings")
-    if not isinstance(warnings, list):
+    if not is_object_list(warnings):
         return []
 
     normalized: list[dict[str, str]] = []
@@ -483,7 +484,7 @@ def _recommended_fix(capability_id: str, language: str) -> str:
 
 
 def _markdown_items(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return ["  - unavailable"]
     items = [item for item in cast(list[Any], value) if isinstance(item, str) and item]
     if not items:
@@ -500,10 +501,10 @@ def _string_or_default(value: object, default: str) -> str:
 
 
 def _dict(value: object) -> dict[str, Any] | None:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else None
+    return cast(dict[str, Any], value) if is_object_dict(value) else None
 
 
 def _dict_list(value: object) -> list[dict[str, Any]]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
-    return [cast(dict[str, Any], item) for item in cast(list[Any], value) if isinstance(item, dict)]
+    return [cast(dict[str, Any], item) for item in cast(list[Any], value) if is_object_dict(item)]

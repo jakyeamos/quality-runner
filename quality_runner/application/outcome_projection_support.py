@@ -4,6 +4,7 @@ from pathlib import Path
 from shlex import quote
 from typing import Any, cast
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.core.outcome_contracts import (
     JourneyOutcome,
     OutcomeAssessment,
@@ -28,19 +29,17 @@ type LegacyPayload = dict[str, object]
 
 def _analysis_coverage_limitations(payload: LegacyPayload) -> list[str]:
     coverage = payload.get("analysis_coverage")
-    if not isinstance(coverage, dict) or coverage.get("status") != "partial":
+    if not is_object_dict(coverage) or coverage.get("status") != "partial":
         return []
 
     limitations: list[str] = []
     deferred_checks = coverage.get("deferred_checks")
-    if isinstance(deferred_checks, list):
+    if is_object_list(deferred_checks):
         check_names = sorted(
             {
                 check
                 for item in deferred_checks
-                if isinstance(item, dict)
-                and isinstance((check := item.get("check")), str)
-                and check
+                if is_object_dict(item) and isinstance((check := item.get("check")), str) and check
             }
         )
         if check_names:
@@ -195,10 +194,10 @@ def _usable_verification(verification: LegacyPayload | None) -> LegacyPayload | 
     ):
         return None
     gates_value = verification.get("gates")
-    if not isinstance(gates_value, list):
+    if not is_object_list(gates_value):
         return None
-    gates = _object_list(cast(list[object], gates_value))
-    if len(gates) != len(cast(list[object], gates_value)):
+    gates = _object_list(gates_value)
+    if len(gates) != len(gates_value):
         return None
     if any(
         _string(gate.get("id")) is None or gate.get("status") not in {"passed", "failed", "skipped"}
@@ -207,11 +206,8 @@ def _usable_verification(verification: LegacyPayload | None) -> LegacyPayload | 
         return None
     only_gate_ids = verification.get("only_gate_ids")
     if only_gate_ids is not None and (
-        not isinstance(only_gate_ids, list)
-        or any(
-            not isinstance(gate_id, str) or not gate_id
-            for gate_id in cast(list[object], only_gate_ids)
-        )
+        not is_object_list(only_gate_ids)
+        or any(not isinstance(gate_id, str) or not gate_id for gate_id in only_gate_ids)
     ):
         return None
     if status == "passed" and not any(gate.get("status") == "passed" for gate in gates):
@@ -300,9 +296,9 @@ def _unexecuted_gate_limitations(verification: LegacyPayload) -> list[str]:
 
 def _selected_gate_limitation(verification: LegacyPayload) -> str | None:
     selected = verification.get("only_gate_ids")
-    if not isinstance(selected, list) or not selected:
+    if not is_object_list(selected) or not selected:
         return None
-    gate_ids = [gate_id for gate_id in cast(list[object], selected) if isinstance(gate_id, str)]
+    gate_ids = [gate_id for gate_id in selected if isinstance(gate_id, str)]
     if not gate_ids:
         return None
     return (
@@ -319,7 +315,7 @@ def _append_unique(values: list[str], value: str | None) -> None:
 def _review_finding_count(payload: LegacyPayload) -> int:
     report = _object(payload.get("report"))
     findings = report.get("findings")
-    return len(cast(list[object], findings)) if isinstance(findings, list) else 0
+    return len(findings) if is_object_list(findings) else 0
 
 
 def _warning_messages(payload: LegacyPayload) -> list[str]:
@@ -368,22 +364,20 @@ def _authorize_verification_command(repo_root: Path, run_id: str | None) -> str:
 
 
 def _object(value: object) -> LegacyPayload:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+    return cast(dict[str, Any], value) if is_object_dict(value) else {}
 
 
 def _object_list(value: object) -> list[LegacyPayload]:
     return (
-        [cast(dict[str, Any], item) for item in cast(list[object], value) if isinstance(item, dict)]
-        if isinstance(value, list)
+        [cast(dict[str, Any], item) for item in value if is_object_dict(item)]
+        if is_object_list(value)
         else []
     )
 
 
 def _string_list(value: object) -> list[str]:
     return (
-        [item for item in cast(list[object], value) if isinstance(item, str) and item]
-        if isinstance(value, list)
-        else []
+        [item for item in value if isinstance(item, str) and item] if is_object_list(value) else []
     )
 
 

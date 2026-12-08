@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 DEFAULT_BUNDLE_BUDGET_GZIP_BYTES = 200_000
 DEFAULT_TOTAL_BUNDLE_BUDGET_GZIP_BYTES = 800_000
 VALID_APPLICABILITY = {"public_web", "internal_web", "not_applicable", "unknown"}
@@ -13,7 +15,7 @@ def parse_web_readiness_section(
 ) -> dict[str, Any]:
     if value is None:
         return {}
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         warnings.append(_warning("quality_runner.web_readiness must be a table"))
         return {}
 
@@ -72,8 +74,8 @@ def _string_list(
 ) -> list[str]:
     if value is None:
         return []
-    if isinstance(value, list) and all(isinstance(item, str) and item.strip() for item in value):
-        return sorted({item.strip() for item in value})
+    if is_object_list(value) and all(isinstance(item, str) and item.strip() for item in value):
+        return sorted({item.strip() for item in value if isinstance(item, str)})
     warnings.append(
         _warning(f"quality_runner.web_readiness.{field} must be a list of non-empty strings")
     )

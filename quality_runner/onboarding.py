@@ -9,6 +9,8 @@ from typing import Any, cast
 
 from quality_runner import __version__
 from quality_runner.artifacts import write_json
+from quality_runner.collection_types import is_object_dict, is_object_list
+from quality_runner.json_types import JsonValue
 from quality_runner.onboarding_quality import quality_violations
 
 ONBOARDING_CHECK_SCHEMA = "quality-runner-onboarding-check/v1"
@@ -108,13 +110,13 @@ def _matrix_contract_check(
     if not required:
         violations.append({"rule": "missing-required-surfaces", "path": "baseline.required_on_add"})
     surfaces = matrix.get("surfaces")
-    surface_ids = (
+    surface_ids: set[str] = (
         {
             str(surface.get("id"))
-            for surface in cast(list[object], surfaces)
-            if isinstance(surface, dict) and isinstance(surface.get("id"), str)
+            for surface in surfaces
+            if is_object_dict(surface) and isinstance(surface.get("id"), str)
         }
-        if isinstance(surfaces, list)
+        if is_object_list(surfaces)
         else set()
     )
     if not surface_ids:
@@ -182,9 +184,9 @@ def _evidence_contract_check(
     violations = list(read_violations)
     if evidence.get("schema") != ONBOARDING_EVIDENCE_SCHEMA:
         violations.append({"rule": "evidence-schema", "path": "schema"})
-    if not isinstance(evidence.get("repository"), dict):
+    if not is_object_dict(evidence.get("repository")):
         violations.append({"rule": "missing-repository", "path": "repository"})
-    if not isinstance(evidence.get("surfaces"), list):
+    if not is_object_list(evidence.get("surfaces")):
         violations.append({"rule": "missing-surfaces", "path": "surfaces"})
     if not _is_sha256(evidence.get("matrix_sha256")):
         violations.append({"rule": "invalid-matrix-digest", "path": "matrix_sha256"})
@@ -316,10 +318,10 @@ def _surface_checks(
 
 def _surface_entries(value: object) -> dict[str, list[dict[str, Any]]]:
     entries: dict[str, list[dict[str, Any]]] = {}
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return entries
-    for raw in cast(list[object], value):
-        if not isinstance(raw, dict) or not isinstance(raw.get("surface_id"), str):
+    for raw in value:
+        if not is_object_dict(raw) or not isinstance(raw.get("surface_id"), str):
             continue
         entry = cast(dict[str, Any], raw)
         entries.setdefault(str(entry["surface_id"]), []).append(entry)
@@ -368,7 +370,7 @@ def _git_provenance(root: Path) -> tuple[str | None, str | None, list[str]]:
         status = git("status", "--porcelain=v1", "-z", "--untracked-files=all").stdout
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return None, None, []
-    dirty_paths = []
+    dirty_paths: list[str] = []
     for entry in status.split("\0"):
         if len(entry) >= 4:
             dirty_paths.append(entry[3:].split(" -> ")[-1])
@@ -390,14 +392,14 @@ def _read_object(
     try:
         if path.stat().st_size > MAX_EVIDENCE_BYTES:
             return {}, [{"rule": f"{label.replace(' ', '-')}-too-large", "path": str(path)}]
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         return {}, [
             {"rule": f"{label.replace(' ', '-')}-invalid", "path": str(path), "error": str(error)}
         ]
     if not isinstance(value, dict):
         return {}, [{"rule": f"{label.replace(' ', '-')}-not-object", "path": str(path)}]
-    return cast(dict[str, Any], value), []
+    return value, []
 
 
 def _sha256_path(path: Path | None) -> str | None:
@@ -418,13 +420,13 @@ def _check(check_id: str, violations: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _object(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+    return cast(dict[str, Any], value) if is_object_dict(value) else {}
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
-    return [item for item in cast(list[object], value) if isinstance(item, str) and item]
+    return [item for item in value if isinstance(item, str) and item]
 
 
 def _conditional_surface_ids(baseline: dict[str, Any]) -> list[str]:

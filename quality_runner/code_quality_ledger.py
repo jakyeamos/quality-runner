@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from quality_runner.code_quality_findings import counts
 from quality_runner.code_quality_paths import string_or_none
+from quality_runner.collection_types import is_object_dict, is_object_list
+from quality_runner.json_types import JsonValue
 from quality_runner.review_state import finalize_cycle_state
 from quality_runner.schema_constants import RESOLUTION_LEDGER_SCHEMA
 
@@ -143,16 +146,16 @@ def render_resolution_ledger_markdown(ledger: dict[str, Any]) -> str:
         "",
     ]
     summary = ledger.get("summary")
-    by_status = summary.get("by_status") if isinstance(summary, dict) else None
-    if isinstance(by_status, dict):
+    by_status = summary.get("by_status") if is_object_dict(summary) else None
+    if is_object_dict(by_status):
         for status, count in sorted(by_status.items()):
             lines.append(f"- {status}: {count}")
     lines.extend(["", "## Entries", ""])
 
     entries = ledger.get("entries")
-    if isinstance(entries, list) and entries:
+    if is_object_list(entries) and entries:
         for entry in entries:
-            if not isinstance(entry, dict):
+            if not is_object_dict(entry):
                 continue
             lines.append(
                 f"- {entry.get('status')}: {entry.get('rule_id')} "
@@ -177,20 +180,20 @@ def build_review_cycle_ledger(
     )
 
 
-def _current_findings(code_quality_scan: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def _current_findings(code_quality_scan: dict[str, Any]) -> dict[str, dict[object, object]]:
     findings = code_quality_scan.get("findings")
-    if not isinstance(findings, list):
+    if not is_object_list(findings):
         return {}
     return {
-        finding["fingerprint"]: finding
+        fingerprint: finding
         for finding in findings
-        if isinstance(finding, dict) and isinstance(finding.get("fingerprint"), str)
+        if is_object_dict(finding) and isinstance(fingerprint := finding.get("fingerprint"), str)
     }
 
 
 def _ledger_entry(
     *,
-    finding: dict[str, Any],
+    finding: Mapping[object, object],
     status: str,
     reason: str,
     owner: str | None,
@@ -246,7 +249,7 @@ def _previous_resolution_entries(repo_root: Path, run_id: str | None) -> list[di
     try:
         import json
 
-        payload = json.loads(candidate.read_text(encoding="utf-8"))
+        payload: dict[str, JsonValue] = json.loads(candidate.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
     entries = payload.get("entries")
@@ -257,11 +260,11 @@ def _previous_resolution_entries(repo_root: Path, run_id: str | None) -> list[di
 
 def _accepted_dispositions(config: dict[str, Any]) -> dict[str, dict[str, str]]:
     dispositions = config.get("accepted_dispositions")
-    if not isinstance(dispositions, list):
+    if not is_object_list(dispositions):
         return {}
     accepted: dict[str, dict[str, str]] = {}
     for item in dispositions:
-        if not isinstance(item, dict):
+        if not is_object_dict(item):
             continue
         fingerprint = item.get("fingerprint")
         status = item.get("status")

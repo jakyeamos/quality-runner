@@ -10,6 +10,7 @@ from typing import Any
 
 from quality_runner import web_readiness_deployment
 from quality_runner.code_quality_bundles import JS_BUNDLE_DIRS
+from quality_runner.collection_types import is_object_list
 from quality_runner.web_readiness_config import (
     DEFAULT_BUNDLE_BUDGET_GZIP_BYTES,
     DEFAULT_TOTAL_BUNDLE_BUDGET_GZIP_BYTES,
@@ -72,7 +73,7 @@ def create_web_readiness_report(
     route_config = web_config.get("routes")
     configured_routes = (
         [item for item in route_config if isinstance(item, str)]
-        if isinstance(route_config, list)
+        if is_object_list(route_config)
         else []
     )
 

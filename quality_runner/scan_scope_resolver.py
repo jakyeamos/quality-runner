@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner import __version__
+from quality_runner.collection_types import is_object_dict, is_object_list, object_values
 from quality_runner.scan_exclusions import (
     SCAN_EXCLUSION_MODULES,
     SCAN_EXCLUSION_SCOPE_ALL,
@@ -89,17 +90,17 @@ def resolve_effective_scan_scope(
 def update_scan_scope_counts(
     scan: dict[str, Any],
     counts: dict[str, int],
-) -> dict[str, Any]:
+) -> dict[object, object]:
     """Attach discovered per-module file counts without changing scope identity."""
     raw_scope = scan.get("scan_scope")
-    scope = dict(raw_scope) if isinstance(raw_scope, dict) else {}
+    scope = dict(raw_scope) if is_object_dict(raw_scope) else {}
     current_counts = scope.get("included_file_count")
-    included_counts = dict(current_counts) if isinstance(current_counts, dict) else {}
+    included_counts = dict(current_counts) if is_object_dict(current_counts) else {}
     included_counts.update(counts)
     scope["included_file_count"] = included_counts
     scan["scan_scope"] = scope
     scan["included_file_count"] = included_counts
-    if isinstance(scope.get("cache"), dict):
+    if is_object_dict(scope.get("cache")):
         scan["cache"] = scope["cache"]
     return scope
 
@@ -112,13 +113,12 @@ def artifact_scan_scope(
     module: str,
     scan_exclusions: list[str] | tuple[str, ...],
     included_file_count: int,
-) -> dict[str, Any]:
+) -> dict[object, object]:
     """Validate a module's actual scope and return artifact-safe metadata."""
     raw_scope = scan.get("scan_scope")
-    scope = (
-        dict(raw_scope)
-        if isinstance(raw_scope, dict)
-        else resolve_effective_scan_scope(repo_root, config)
+    scope: dict[object, object] = {}
+    scope.update(
+        raw_scope if is_object_dict(raw_scope) else resolve_effective_scan_scope(repo_root, config)
     )
     actual_exclusions = list(scan_exclusions)
     reasons: list[str] = []
@@ -126,30 +126,30 @@ def artifact_scan_scope(
         reasons.append(str(scope.get("reason") or "effective scan scope is unavailable"))
     effective_by_module = scope.get("effective_scan_exclusions_by_module")
     expected_exclusions = (
-        effective_by_module.get(module) if isinstance(effective_by_module, dict) else None
+        effective_by_module.get(module) if is_object_dict(effective_by_module) else None
     )
-    if not isinstance(expected_exclusions, list):
+    if not is_object_list(expected_exclusions):
         reasons.append(f"resolver did not provide {module} exclusions")
     elif expected_exclusions != actual_exclusions:
         reasons.append(f"{module} exclusions differ from the resolved scope")
     if type(included_file_count) is not int or included_file_count < 0:
         reasons.append("included file count is unavailable")
-    if not isinstance(scope.get("cache"), dict):
+    if not is_object_dict(scope.get("cache")):
         reasons.append("cache provenance is unavailable")
-    if not isinstance(scope.get("provenance"), dict):
+    if not is_object_dict(scope.get("provenance")):
         reasons.append("scope provenance is unavailable")
 
-    artifact_scope = dict(scope)
+    artifact_scope: dict[object, object] = dict(scope)
     artifact_scope["module"] = module
     artifact_scope["effective_scan_exclusions"] = actual_exclusions
     artifact_scope["included_file_count"] = included_file_count
-    if not isinstance(artifact_scope.get("cache"), dict):
+    if not is_object_dict(artifact_scope.get("cache")):
         artifact_scope["cache"] = {
             "status": "unavailable",
             "reused": False,
             "reason": "cache provenance is unavailable",
         }
-    if not isinstance(artifact_scope.get("provenance"), dict):
+    if not is_object_dict(artifact_scope.get("provenance")):
         artifact_scope["provenance"] = {
             "quality_runner_version": __version__,
         }
@@ -171,7 +171,7 @@ def _config_path(config: dict[str, Any], root: Path) -> str | None:
 
 def _config_warnings(config: dict[str, Any]) -> list[dict[str, str]]:
     warnings = config.get("warnings")
-    if not isinstance(warnings, list):
+    if not is_object_list(warnings):
         return []
     return [
         {
@@ -180,17 +180,19 @@ def _config_warnings(config: dict[str, Any]) -> list[dict[str, str]]:
             if isinstance(key, str) and isinstance(value, str)
         }
         for item in warnings
-        if isinstance(item, dict)
+        if is_object_dict(item)
     ]
 
 
 def _scope_policy(config: dict[str, Any]) -> dict[str, Any]:
     structural = config.get("structural_scan")
-    if not isinstance(structural, dict):
+    if not is_object_dict(structural):
         return {}
     return {
         "include_ignored_paths": sorted(
-            item for item in structural.get("include_ignored_paths", []) if isinstance(item, str)
+            item
+            for item in object_values(structural.get("include_ignored_paths", []))
+            if isinstance(item, str)
         ),
         "max_text_files": structural.get("max_text_files"),
     }

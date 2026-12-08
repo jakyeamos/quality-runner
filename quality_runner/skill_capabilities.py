@@ -8,9 +8,20 @@ backfill evidence. It intentionally does not execute or mutate repositories.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
+
+from quality_runner.collection_types import is_object_dict, is_object_list
+from quality_runner.json_types import JsonValue, json_values
+
+
+class CoverageRecord(Protocol):
+    """Read-only field access used when summarizing a coverage record."""
+
+    def get(self, key: str, /) -> object: ...
+
 
 CAPABILITY_SCHEMA = "quality-runner-skill-capability/v1"
 DEFAULT_CAPABILITY_FEED = (
@@ -22,10 +33,13 @@ def _now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+def string_list(value: object) -> list[str]:
+    if not is_object_list(value):
         return []
     return [item for item in value if isinstance(item, str) and item.strip()]
+
+
+_string_list = string_list
 
 
 def _int_value(value: object) -> int:
@@ -90,7 +104,7 @@ def _unknown_backfill() -> dict[str, Any]:
 def _quality_runner_representation(
     *,
     skill_id: str,
-    coverage: list[dict[str, Any]],
+    coverage: Sequence[CoverageRecord],
     quality_scan_present: bool,
     finding_categories: list[str],
     adapter: str = "quality_skill",
@@ -113,17 +127,17 @@ def _quality_runner_representation(
         {
             str(item.get("status"))
             for item in coverage
-            if isinstance(item, dict) and isinstance(item.get("status"), str)
+            if is_object_dict(item) and isinstance(item.get("status"), str)
         }
     )
     finding_count = sum(
-        _int_value(item.get("finding_count")) for item in coverage if isinstance(item, dict)
+        _int_value(item.get("finding_count")) for item in coverage if is_object_dict(item)
     )
     coverage_proven = bool(coverage) and all(
         status in {"evaluated", "matched", "reviewed"} for status in statuses
     )
     status = "coverage_proven" if coverage_proven else "configured"
-    gaps = []
+    gaps: list[str] = []
     if not coverage:
         gaps.append("The active pack has no deterministic or agent-review coverage entries.")
     if any(
@@ -152,15 +166,15 @@ def _quality_runner_representation(
 def _skill_pack_capability(
     skill: dict[str, Any],
     *,
-    coverage: list[dict[str, Any]],
+    coverage: Sequence[CoverageRecord],
     quality_scan_present: bool,
 ) -> dict[str, Any]:
     skill_id = str(skill.get("id") or "unknown")
     skill_name = str(skill.get("name") or skill_id)
     deterministic_rules = [
-        item for item in skill.get("deterministic_rules", []) if isinstance(item, dict)
+        item for item in skill.get("deterministic_rules", []) if is_object_dict(item)
     ]
-    agent_reviews = [item for item in skill.get("agent_reviews", []) if isinstance(item, dict)]
+    agent_reviews = [item for item in skill.get("agent_reviews", []) if is_object_dict(item)]
     classes: list[dict[str, str]] = []
     for rule in deterministic_rules:
         rule_id = str(rule.get("id") or "unknown-rule")
@@ -232,12 +246,12 @@ def _native_debloat_capability(
     coverage = [
         item
         for item in (quality_scan or {}).get("skill_coverage", [])
-        if isinstance(item, dict) and item.get("skill_id") == "debloat-repository"
+        if is_object_dict(item) and item.get("skill_id") == "debloat-repository"
     ]
     findings = [
         item
         for item in (quality_scan or {}).get("findings", [])
-        if isinstance(item, dict) and item.get("category") == "debloat"
+        if is_object_dict(item) and item.get("category") == "debloat"
     ]
     quality_scan_present = isinstance(quality_scan, dict)
     if quality_scan_present:
@@ -258,11 +272,12 @@ def _native_debloat_capability(
                 "The scan produced no debloat finding; that is a clean result, not proof that the repository has no ownership or architectural pressure."
             )
     else:
+        unobserved_statuses: list[str] = []
         representation = {
             "status": "adapter_defined",
             "adapter": "native_debloat_category",
             "finding_categories": ["debloat"],
-            "coverage": {"rule_count": 2, "finding_count": 0, "statuses": []},
+            "coverage": {"rule_count": 2, "finding_count": 0, "statuses": unobserved_statuses},
             "evidence": [
                 "Quality Runner defines native debloat structural signals: large-source-file and fat-router."
             ],
@@ -306,9 +321,9 @@ def _native_debloat_capability(
 
 def build_skill_capabilities(
     *,
-    quality_skills: list[dict[str, Any]] | None = None,
-    skill_coverage: list[dict[str, Any]] | None = None,
-    findings: list[dict[str, Any]] | None = None,
+    quality_skills: Iterable[JsonValue] | None = None,
+    skill_coverage: Iterable[JsonValue] | None = None,
+    findings: object = None,
     quality_scan: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Return capability records without assigning a scalar skill score."""
@@ -333,16 +348,16 @@ def build_skill_capabilities(
     return [records[key] for key in sorted(records)]
 
 
-def build_skill_capability_feed(quality_scan: dict[str, Any]) -> dict[str, Any]:
+def build_skill_capability_feed(quality_scan: JsonValue) -> dict[str, Any]:
     """Create the file consumed by Pronto's Skills analysis surface."""
 
     if not isinstance(quality_scan, dict):
         raise ValueError("quality scan must be a JSON object")
     capabilities = quality_scan.get("skill_capabilities")
-    if not isinstance(capabilities, list):
+    if not is_object_list(capabilities):
         capabilities = build_skill_capabilities(
-            quality_skills=quality_scan.get("quality_skills"),
-            skill_coverage=quality_scan.get("skill_coverage"),
+            quality_skills=json_values(quality_scan.get("quality_skills") or []),
+            skill_coverage=json_values(quality_scan.get("skill_coverage") or []),
             findings=quality_scan.get("findings"),
             quality_scan=quality_scan,
         )
@@ -362,7 +377,7 @@ def build_skill_capability_feed(quality_scan: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_quality_scan(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("quality scan must be a JSON object")
     return payload

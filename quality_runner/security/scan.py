@@ -22,7 +22,7 @@ from quality_runner.security.capabilities import (
     merge_security_capabilities,
 )
 from quality_runner.security.config import security_settings
-from quality_runner.security.scan_support import _string_or_none
+from quality_runner.security.scan_support import string_or_none as _string_or_none
 from quality_runner.security_surface_paths import is_api_route_path, is_webhook_path
 
 RAW_CONTENT_MARKERS = (
@@ -437,7 +437,7 @@ def _disabled_security_scan(
     repo_root: Path,
     scan_exclusions: list[str],
     scan_inclusions: list[str],
-    scan_scope: dict[str, Any],
+    scan_scope: dict[object, object],
 ) -> dict[str, Any]:
     return {
         "schema": SECURITY_SCAN_SCHEMA,

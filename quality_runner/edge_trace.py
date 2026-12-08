@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.behavior_contract import (
     EDGE_CATEGORIES,
     EDGE_SENSITIVITIES,
@@ -15,6 +16,7 @@ from quality_runner.fleet.behavior_contract import (
     MAX_TRACE_STEPS,
     TRACE_SCHEMA,
 )
+from quality_runner.json_types import JsonValue
 
 
 def read_trace(path: Path) -> dict[str, Any]:
@@ -24,7 +26,7 @@ def read_trace(path: Path) -> dict[str, Any]:
     if expanded.stat().st_size > MAX_FILE_BYTES:
         raise ValueError(f"trace exceeds the {MAX_FILE_BYTES}-byte bound")
     try:
-        value = json.loads(expanded.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(expanded.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"could not read edge trace JSON: {error}") from error
     if not isinstance(value, dict):
@@ -50,7 +52,7 @@ def validate_trace(
     categories = _string_list(trace.get("categories"))
     profiled = _string_list(
         scenario.get("edge_profile", {}).get("categories")
-        if isinstance(scenario.get("edge_profile"), dict)
+        if is_object_dict(scenario.get("edge_profile"))
         else []
     )
     if (
@@ -71,10 +73,10 @@ def validate_trace(
         errors.append("preconditions must contain at most 32 bounded strings")
     steps = trace.get("steps")
     if (
-        not isinstance(steps, list)
+        not is_object_list(steps)
         or not 1 <= len(steps) <= MAX_TRACE_STEPS
         or any(
-            not isinstance(step, dict)
+            not is_object_dict(step)
             or not _bounded_string(step.get("action"), 4_000)
             or not _bounded_string(step.get("observation"), 4_000)
             for step in steps
@@ -83,10 +85,10 @@ def validate_trace(
         errors.append(f"steps must contain 1-{MAX_TRACE_STEPS} bounded action/observation objects")
     replay = trace.get("replay_results")
     if (
-        not isinstance(replay, list)
+        not is_object_list(replay)
         or len(replay) > MAX_TRACE_REPLAY_ATTEMPTS
         or any(
-            not isinstance(item, dict)
+            not is_object_dict(item)
             or item.get("status") not in {"reproduced", "not_reproduced", "blocked"}
             or not isinstance(item.get("attempt"), int)
             or not _bounded_string(item.get("observation"), 2_000)
@@ -104,7 +106,7 @@ def validate_trace(
             errors.append("failed traces must be classified confirmed")
         expected = 1 if determinism == "deterministic" else 3
         if len(replay) != expected or not any(
-            item.get("status") == "reproduced" for item in replay
+            item.get("status") == "reproduced" for item in replay if is_object_dict(item)
         ):
             errors.append(
                 "failed traces must reproduce once when deterministic or across exactly three attempts when nondeterministic"
@@ -114,20 +116,20 @@ def validate_trace(
     elif status == "blocked" and classification not in {"blocked", "flaky", "inconclusive"}:
         errors.append("blocked traces must be classified blocked, flaky, or inconclusive")
     minimization = trace.get("minimization")
-    if not isinstance(minimization, dict):
+    if not is_object_dict(minimization):
         errors.append("minimization must be an object")
     elif (
         minimization.get("status") not in {"not_needed", "complete", "partial", "blocked"}
-        or not isinstance(minimization.get("original_step_count"), int)
-        or not isinstance(minimization.get("minimized_step_count"), int)
-        or minimization["minimized_step_count"] > minimization["original_step_count"]
+        or not isinstance(original_count := minimization.get("original_step_count"), int)
+        or not isinstance(minimized_count := minimization.get("minimized_step_count"), int)
+        or minimized_count > original_count
     ):
         errors.append("minimization counts and status are invalid")
     elif status == "failed" and minimization.get("status") != "complete":
         errors.append("confirmed failed traces must be completely minimized")
     cleanup = trace.get("cleanup")
     if (
-        not isinstance(cleanup, dict)
+        not is_object_dict(cleanup)
         or cleanup.get("status") not in {"complete", "not_required", "blocked"}
         or not _bounded_string(cleanup.get("observation"), 2_000)
     ):
@@ -136,13 +138,13 @@ def validate_trace(
         errors.append("passed or failed traces cannot leave cleanup blocked")
     artifacts = trace.get("artifacts")
     if (
-        not isinstance(artifacts, list)
+        not is_object_list(artifacts)
         or len(artifacts) > 32
         or any(
-            not isinstance(item, dict)
+            not is_object_dict(item)
             or not _bounded_string(item.get("kind"), 128)
-            or not isinstance(item.get("sha256"), str)
-            or re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) is None
+            or not isinstance(sha256 := item.get("sha256"), str)
+            or re.fullmatch(r"[0-9a-f]{64}", sha256) is None
             for item in artifacts
         )
     ):
@@ -227,7 +229,7 @@ def store_private_trace(trace: dict[str, Any], trace_sha256: str) -> str:
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [item.strip() for item in value if isinstance(item, str) and item.strip()]
 
@@ -238,7 +240,7 @@ def _bounded_string(value: object, maximum: int) -> bool:
 
 def _bounded_strings(value: object, *, maximum: int, length: int) -> bool:
     return (
-        isinstance(value, list)
+        is_object_list(value)
         and len(value) <= maximum
         and all(_bounded_string(item, length) for item in value)
     )

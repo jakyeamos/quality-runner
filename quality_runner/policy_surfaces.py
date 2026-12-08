@@ -13,10 +13,27 @@ import json
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.config import load_repo_config
 from quality_runner.fleet.change_matrix import assess_matrix_path
+from quality_runner.json_types import JsonValue
+
+
+class PolicyClassification(TypedDict):
+    path: str
+    surface_kind: str
+    validator: str
+    source_line_coverage: str
+    coverage_disposition: str
+
+
+class PolicyValidation(PolicyClassification):
+    status: str
+    validator_evidence: str
+    errors: list[str]
+
 
 POLICY_SURFACE_SCHEMA = "policy-surface-validation/v1"
 POLICY_FILE_VALIDATORS = {
@@ -30,7 +47,7 @@ POLICY_FILE_VALIDATORS = {
 }
 
 
-def classify_policy_surface(relative_path: str) -> dict[str, str] | None:
+def classify_policy_surface(relative_path: str) -> PolicyClassification | None:
     """Return the scan classification for a known policy artifact."""
     normalized = relative_path.replace("\\", "/")
     while normalized.startswith("./"):
@@ -62,7 +79,7 @@ def validate_policy_surfaces(
     root = repo_root.expanduser().resolve()
     selected = _candidate_paths(root, paths)
     observed_at = as_of or datetime.now(UTC).replace(microsecond=0).isoformat()
-    surfaces = []
+    surfaces: list[PolicyValidation] = []
     for relative in selected:
         classification = classify_policy_surface(relative)
         if classification is None:
@@ -108,9 +125,9 @@ def _candidate_paths(root: Path, paths: list[str] | None) -> list[str]:
 def _validate_one(
     root: Path,
     path: Path,
-    classification: dict[str, str],
+    classification: PolicyClassification,
     as_of: str,
-) -> dict[str, Any]:
+) -> PolicyValidation:
     errors: list[str] = []
     validator = classification["validator"]
     if path.is_symlink():
@@ -155,21 +172,19 @@ def _validate_quality_runner_config(root: Path) -> None:
     config = load_repo_config(root)
     warnings = config.get("warnings", [])
     if warnings:
-        messages = [str(item.get("message", item)) for item in warnings if isinstance(item, dict)]
+        messages = [str(item.get("message", item)) for item in warnings if is_object_dict(item)]
         raise ValueError(".quality-runner.toml warnings: " + "; ".join(messages))
 
 
 def _validate_toml(path: Path, label: str) -> None:
     try:
-        payload = tomllib.loads(path.read_text(encoding="utf-8"))
+        tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
         raise ValueError(f"{label} is invalid TOML: {error}") from error
-    if not isinstance(payload, dict):
-        raise ValueError(f"{label} must contain a TOML table")
 
 
 def _load_json(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError(f"{path.name} must contain a JSON object")
     return payload

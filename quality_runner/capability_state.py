@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any
+
+from quality_runner.collection_types import is_object_dict, is_object_list
 
 MAX_FRESH_EVIDENCE_AGE = timedelta(hours=24)
 CAPABILITY_EVIDENCE_STATES = {
@@ -48,7 +50,7 @@ def matching_ci_status(
     capability_id: str,
 ) -> dict[str, str | None] | None:
     checks = scan.get("ci_checks")
-    if not isinstance(checks, list):
+    if not is_object_list(checks):
         return None
     terms = {
         "formatter": ("format", "fmt", "prettier"),
@@ -68,11 +70,10 @@ def matching_ci_status(
         "pre_pr": ("pull request", "pre-pr", "pre pr"),
         "pre_cr": ("pre-cr", "pre cr"),
     }.get(capability_id, (capability_id,))
-    for check in cast(list[Any], checks):
-        if not isinstance(check, dict):
+    for check in checks:
+        if not is_object_dict(check):
             continue
-        typed_check = cast(dict[str, Any], check)
-        name = typed_check.get("name")
+        name = check.get("name")
         if not isinstance(name, str):
             continue
         normalized = name.lower()
@@ -89,9 +90,9 @@ def matching_ci_status(
             }
             return {
                 "name": name,
-                "status": _optional_string(typed_check.get("status")),
-                "conclusion": _optional_string(typed_check.get("conclusion")),
-                "url": _optional_string(typed_check.get("url")),
+                "status": _optional_string(check.get("status")),
+                "conclusion": _optional_string(check.get("conclusion")),
+                "url": _optional_string(check.get("url")),
                 **optional,
             }
     return None
@@ -129,7 +130,7 @@ def _current_fresh_ci_evidence(
     ci_status: dict[str, str | None],
 ) -> bool:
     provenance_value = scan.get("git_provenance") or scan.get("provenance")
-    provenance = provenance_value if isinstance(provenance_value, dict) else {}
+    provenance = provenance_value if is_object_dict(provenance_value) else {}
     head_sha = provenance.get("head_sha")
     branch = provenance.get("branch")
     if not isinstance(head_sha, str) or not head_sha or ci_status.get("head_sha") != head_sha:

@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from quality_runner import __version__
 from quality_runner.config import CONFIG_FILE_NAME, load_repo_config
+from quality_runner.json_types import JsonValue
 from quality_runner.scan_exclusions import (
     ALWAYS_EXCLUDED_PATH_PARTS,
     ARTIFACT_DIRECTORY_NAMES,
@@ -91,8 +92,6 @@ SUSPICIOUS_NAME_TOKENS = frozenset(
         "vendor",
     }
 )
-
-type JsonValue = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
 
 
 @dataclass

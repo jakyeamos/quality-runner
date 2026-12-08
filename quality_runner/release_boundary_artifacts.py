@@ -13,6 +13,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 MAX_SCANNED_FILE_BYTES = 2 * 1024 * 1024
 TEXT_ARCHIVE_SUFFIXES = {
     ".cfg",
@@ -33,7 +35,7 @@ def distribution_archive_check(
     artifact_policy: object,
     content_policy: object,
 ) -> tuple[dict[str, Any], Path | None]:
-    if not isinstance(artifact_policy, dict):
+    if not is_object_dict(artifact_policy):
         return _blocked("distribution_archives", "artifact allowlist is missing"), None
     wheels = sorted(dist_dir.glob("*.whl")) if dist_dir.is_dir() else []
     sdists = sorted(dist_dir.glob("*.tar.gz")) if dist_dir.is_dir() else []
@@ -69,7 +71,7 @@ def _inspect_wheel(
     wheel: Path, policy: object, patterns: list[tuple[str, re.Pattern[str]]]
 ) -> list[dict[str, Any]]:
     violations: list[dict[str, Any]] = []
-    if not isinstance(policy, dict):
+    if not is_object_dict(policy):
         return [{"rule": "wheel-allowlist-missing", "path": wheel.name}]
     try:
         with zipfile.ZipFile(wheel) as archive:
@@ -93,7 +95,7 @@ def _inspect_sdist(
     sdist: Path, policy: object, patterns: list[tuple[str, re.Pattern[str]]]
 ) -> list[dict[str, Any]]:
     violations: list[dict[str, Any]] = []
-    if not isinstance(policy, dict):
+    if not is_object_dict(policy):
         return [{"rule": "sdist-allowlist-missing", "path": sdist.name}]
     try:
         with tarfile.open(sdist, mode="r:gz") as archive:
@@ -184,7 +186,7 @@ def clean_room_install_check(wheel: Path) -> dict[str, Any]:
 def _content_patterns(
     policy: object,
 ) -> tuple[list[tuple[str, re.Pattern[str]]], list[dict[str, Any]]]:
-    if not isinstance(policy, dict):
+    if not is_object_dict(policy):
         return [], [
             {
                 "rule": "tracked-content-policy-missing",
@@ -194,7 +196,7 @@ def _content_patterns(
     patterns: list[tuple[str, re.Pattern[str]]] = []
     errors: list[dict[str, Any]] = []
     rules = policy.get("forbidden_patterns")
-    if not isinstance(rules, list) or not rules:
+    if not is_object_list(rules) or not rules:
         return [], [
             {
                 "rule": "forbidden-patterns-missing",
@@ -203,7 +205,7 @@ def _content_patterns(
         ]
     for index, rule in enumerate(rules):
         if (
-            not isinstance(rule, dict)
+            not is_object_dict(rule)
             or not isinstance(rule.get("id"), str)
             or not isinstance(rule.get("pattern"), str)
         ):
@@ -238,7 +240,7 @@ def _scan_archive_text(
     return violations
 
 
-def _artifact_path_allowed(path: str, policy: dict[str, Any]) -> bool:
+def _artifact_path_allowed(path: str, policy: dict[object, object]) -> bool:
     exact = set(_string_list(policy.get("allow_paths")))
     prefixes = tuple(_string_list(policy.get("allow_prefixes")))
     globs = _string_list(policy.get("allow_globs"))
@@ -279,7 +281,7 @@ def _sha256_path(path: Path) -> str | None:
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [str(item).strip() for item in value if isinstance(item, str) and item.strip()]
 

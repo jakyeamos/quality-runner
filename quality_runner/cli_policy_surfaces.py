@@ -3,11 +3,12 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.policy_surfaces import validate_policy_surfaces
 
 
 def add_policy_surface_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "policy-surfaces",

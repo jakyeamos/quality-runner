@@ -14,3 +14,8 @@ def _global_warning(path: object, message: str) -> dict[str, str]:
         "message": f"global Quality Skill config: {message}",
         "path": str(path) if path else "<global-quality-runner-config>",
     }
+
+
+diagnostic_signals = _diagnostic_signals
+
+global_warning = _global_warning

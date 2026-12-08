@@ -10,7 +10,8 @@ from typing import Any, cast
 from quality_runner.code_quality_python_performance import python_repository_performance_signals
 from quality_runner.schema_constants import GLOBAL_SKILL_CONFIG_SCHEMA, SKILL_SELECTION_SCHEMA
 from quality_runner.skill_config import load_active_skills, sanitize_skill_id
-from quality_runner.skill_selection_support import _diagnostic_signals, _global_warning
+from quality_runner.skill_selection_support import diagnostic_signals as _diagnostic_signals
+from quality_runner.skill_selection_support import global_warning as _global_warning
 
 GLOBAL_SKILL_CONFIG_ENV = "QUALITY_RUNNER_GLOBAL_CONFIG"
 GLOBAL_SKILL_CORPUS_ENV = "QUALITY_RUNNER_SKILL_CORPUS"

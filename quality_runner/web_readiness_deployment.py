@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from quality_runner.json_types import JsonValue
+
 DEPLOYMENT_EVIDENCE_SCHEMA = "quality-runner-web-deployment-evidence/v1"
 
 
@@ -13,7 +15,7 @@ def load_deployment_evidence(
     head_sha: str | None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     try:
-        payload = json.loads(path.expanduser().resolve().read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.expanduser().resolve().read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return None, f"Deployment evidence could not be read: {error}"
     if not isinstance(payload, dict) or payload.get("schema") != DEPLOYMENT_EVIDENCE_SCHEMA:

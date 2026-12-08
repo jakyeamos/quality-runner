@@ -8,7 +8,7 @@ from typing import cast
 
 from quality_runner.code_quality_findings import make_finding
 from quality_runner.ui_quality_helpers import cue_type, mapping, stable, strings, text
-from quality_runner.ui_quality_support import _mapping_equals
+from quality_runner.ui_quality_support import mapping_equals as _mapping_equals
 
 UI_QUALITY_REPORT_SCHEMA = "quality-runner-ui-quality-report-v0.1"
 _THEMES = ("light", "dark")

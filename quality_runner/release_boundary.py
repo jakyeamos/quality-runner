@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner import __version__
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.change_matrix import MATRIX_SCHEMA, SURFACE_DISTRIBUTIONS
+from quality_runner.json_types import JsonValue
 from quality_runner.release_boundary_artifacts import (
     clean_room_install_check as _clean_room_install_check,
 )
@@ -41,8 +43,8 @@ def release_boundary_payload(
     checks.append(_source_provenance_check(branch, head_sha, dirty_path_count))
     checks.append(_surface_classification_check(matrix, matrix_path=DEFAULT_MATRIX_PATH.as_posix()))
 
-    release_policy = matrix.get("release_boundary") if isinstance(matrix, dict) else None
-    if not isinstance(release_policy, dict):
+    release_policy = matrix.get("release_boundary")
+    if not is_object_dict(release_policy):
         checks.append(_blocked("release_policy", "release_boundary policy is missing"))
         checks.append(_blocked("tracked_public_content", "release policy is unavailable"))
         checks.append(_blocked("public_adapter_fixtures", "release policy is unavailable"))
@@ -67,8 +69,16 @@ def release_boundary_payload(
             checks.append(_blocked("clean_room_install", "clean-room verification was not run"))
 
     blocked = [check for check in checks if check.get("status") != "passed"]
-    repository_id = (
-        matrix.get("subject", {}).get("id") if isinstance(matrix.get("subject"), dict) else None
+    subject = matrix.get("subject")
+    repository_id = subject.get("id") if is_object_dict(subject) else None
+    no_artifacts: list[object] = []
+    artifacts: list[object] = next(
+        (
+            list(check.get("artifacts", []))
+            for check in checks
+            if check.get("id") == "distribution_archives"
+        ),
+        no_artifacts,
     )
     return {
         "schema": RELEASE_BOUNDARY_SCHEMA,
@@ -86,14 +96,7 @@ def release_boundary_payload(
             "sha256": _sha256_path(matrix_path),
         },
         "distribution_classes": sorted(SURFACE_DISTRIBUTIONS),
-        "artifacts": next(
-            (
-                list(check.get("artifacts", []))
-                for check in checks
-                if check.get("id") == "distribution_archives"
-            ),
-            [],
-        ),
+        "artifacts": artifacts,
         "checks": checks,
         "blocking_check_ids": [str(check["id"]) for check in blocked],
     }
@@ -134,7 +137,7 @@ def _git_provenance(root: Path, dist_dir: Path) -> tuple[str | None, str | None,
         relative_dist = ""
     if relative_dist:
         excluded_prefixes.add(f"{relative_dist}/")
-    dirty_paths = []
+    dirty_paths: list[str] = []
     for entry in status.split("\0"):
         if len(entry) < 4:
             continue
@@ -173,12 +176,12 @@ def _surface_classification_check(matrix: dict[str, Any], *, matrix_path: str) -
     if matrix.get("schema_version") != MATRIX_SCHEMA:
         violations.append({"rule": "matrix-schema", "path": matrix_path})
     surfaces = matrix.get("surfaces")
-    if not isinstance(surfaces, list) or not surfaces:
+    if not is_object_list(surfaces) or not surfaces:
         violations.append({"rule": "missing-surfaces", "path": matrix_path})
         surfaces = []
     for index, surface in enumerate(surfaces):
         label = f"surfaces[{index}]"
-        if not isinstance(surface, dict):
+        if not is_object_dict(surface):
             violations.append({"rule": "invalid-surface", "path": label})
             continue
         if surface.get("status", "applicable") == "not_applicable":
@@ -192,7 +195,7 @@ def _surface_classification_check(matrix: dict[str, Any], *, matrix_path: str) -
 
 
 def _tracked_content_check(root: Path, policy: object) -> dict[str, Any]:
-    if not isinstance(policy, dict):
+    if not is_object_dict(policy):
         return _blocked("tracked_public_content", "tracked content policy is missing")
     include_globs = _string_list(policy.get("include_globs"))
     local_only_globs = _string_list(policy.get("local_only_globs"))
@@ -234,9 +237,9 @@ def _adapter_fixture_check(
     violations = list(pattern_errors)
     fixture_paths: set[str] = set()
     surfaces = matrix.get("surfaces")
-    if isinstance(surfaces, list):
+    if is_object_list(surfaces):
         for surface in surfaces:
-            if not isinstance(surface, dict) or surface.get("distribution") != "public_adapter":
+            if not is_object_dict(surface) or surface.get("distribution") != "public_adapter":
                 continue
             fixture_paths.update(_string_list(surface.get("contract_fixtures")))
     if not fixture_paths:
@@ -269,16 +272,16 @@ def _adapter_fixture_check(
 def _content_patterns(
     policy: object,
 ) -> tuple[list[tuple[str, re.Pattern[str]]], list[dict[str, Any]]]:
-    if not isinstance(policy, dict):
+    if not is_object_dict(policy):
         return [], [{"rule": "tracked-content-policy-missing", "path": str(DEFAULT_MATRIX_PATH)}]
     patterns: list[tuple[str, re.Pattern[str]]] = []
     errors: list[dict[str, Any]] = []
     rules = policy.get("forbidden_patterns")
-    if not isinstance(rules, list) or not rules:
+    if not is_object_list(rules) or not rules:
         return [], [{"rule": "forbidden-patterns-missing", "path": str(DEFAULT_MATRIX_PATH)}]
     for index, rule in enumerate(rules):
         if (
-            not isinstance(rule, dict)
+            not is_object_dict(rule)
             or not isinstance(rule.get("id"), str)
             or not isinstance(rule.get("pattern"), str)
         ):
@@ -329,7 +332,7 @@ def _matches_any(path: str, patterns: list[str]) -> bool:
 
 def _read_object(path: Path) -> dict[str, Any]:
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     return payload if isinstance(payload, dict) else {}
@@ -347,7 +350,7 @@ def _sha256_path(path: Path) -> str | None:
 
 
 def _string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [str(item).strip() for item in value if isinstance(item, str) and item.strip()]
 

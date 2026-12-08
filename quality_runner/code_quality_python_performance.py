@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from quality_runner.code_quality_findings import _finding
-from quality_runner.code_quality_paths import _is_test_file, _verification_for_path
+from quality_runner.code_quality_findings import finding as _finding
+from quality_runner.code_quality_paths import is_test_file as _is_test_file
+from quality_runner.code_quality_paths import verification_for_path as _verification_for_path
 
 _DATABASE_METHODS = frozenset(
     {
@@ -75,7 +76,9 @@ def python_performance_signals(text: str) -> set[str]:
 def python_repository_performance_signals(relative_path: str, text: object) -> set[str]:
     if _is_performance_test_path(relative_path):
         return set()
-    signals = python_performance_signals(text) if isinstance(text, str) and text else set()
+    signals: set[str] = (
+        python_performance_signals(text) if isinstance(text, str) and text else set()
+    )
     path_tokens = set(re.findall(r"[a-z0-9]+", relative_path.lower()))
     if "backend" in path_tokens and path_tokens & {
         "backfill",
@@ -173,7 +176,7 @@ class _PythonPerformanceVisitor(ast.NodeVisitor):
         self._lines = lines
         self._async_depth = 0
         self._await_depth = 0
-        self._loop_depth = 0
+        self._loop_depth: int = 0
         self.risks: list[PythonPerformanceRisk] = []
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:

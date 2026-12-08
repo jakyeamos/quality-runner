@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner import __version__
+from quality_runner.collection_types import is_object_dict
 from quality_runner.edge_trace import read_trace as _read_trace
 from quality_runner.edge_trace import receipt_trace as _receipt_trace
 from quality_runner.edge_trace import store_private_trace as _store_private_trace
@@ -25,6 +26,7 @@ from quality_runner.fleet.behavior_contract import (
     RECEIPT_SCHEMA,
 )
 from quality_runner.fleet.contracts import digest
+from quality_runner.json_types import JsonValue, json_values
 
 MAX_COMMAND_OUTPUT_BYTES = 64_000
 
@@ -65,14 +67,16 @@ def verify_behavior_command(
     behavior = next(
         (
             item
-            for item in contract.get("behaviors", [])
+            for item in json_values(contract.get("behaviors", []))
             if isinstance(item, dict) and item.get("id") == behavior_id
         ),
         None,
     )
     if behavior is None:
         raise ValueError(f"unknown behavior id: {behavior_id}")
-    scenarios = [item for item in behavior.get("scenarios", []) if isinstance(item, dict)]
+    scenarios = [
+        item for item in json_values(behavior.get("scenarios", [])) if isinstance(item, dict)
+    ]
     selected_ids = list(dict.fromkeys(scenario_ids)) or [
         str(item.get("id", "")) for item in scenarios
     ]
@@ -98,7 +102,9 @@ def verify_behavior_command(
     if not branch or not commit:
         raise ValueError("behavior verify requires a named Git branch and target commit")
     dirty_paths = _dirty_paths(root)
-    triggers = [item for item in behavior.get("change_triggers", []) if isinstance(item, str)]
+    triggers = [
+        item for item in json_values(behavior.get("change_triggers", [])) if isinstance(item, str)
+    ]
     relevant_dirty = sorted(
         path for path in dirty_paths if any(fnmatch.fnmatch(path, pattern) for pattern in triggers)
     )
@@ -217,7 +223,7 @@ def record_edge_trace(
     if scenario.get("verification_level") == "independent":
         raise ValueError("record-edge cannot satisfy independent verification")
     profile = scenario.get("edge_profile")
-    if not isinstance(profile, dict):
+    if not is_object_dict(profile):
         raise ValueError("record-edge requires a scenario edge_profile")
     if profile.get("side_effects") == "destructive":
         raise ValueError("destructive edge scenarios require a separately authorized producer")
@@ -298,7 +304,7 @@ def _select_scenario(
     behavior = next(
         (
             item
-            for item in contract.get("behaviors", [])
+            for item in json_values(contract.get("behaviors", []))
             if isinstance(item, dict) and item.get("id") == behavior_id
         ),
         None,
@@ -308,7 +314,7 @@ def _select_scenario(
     scenario = next(
         (
             item
-            for item in behavior.get("scenarios", [])
+            for item in json_values(behavior.get("scenarios", []))
             if isinstance(item, dict) and item.get("id") == scenario_id
         ),
         None,
@@ -319,7 +325,9 @@ def _select_scenario(
 
 
 def _require_clean_triggers(root: Path, behavior: dict[str, Any]) -> None:
-    triggers = [item for item in behavior.get("change_triggers", []) if isinstance(item, str)]
+    triggers = [
+        item for item in json_values(behavior.get("change_triggers", [])) if isinstance(item, str)
+    ]
     relevant = sorted(
         path
         for path in _dirty_paths(root)
@@ -344,7 +352,7 @@ def _write_receipt(root: Path, receipt_id: str, receipt: dict[str, Any]) -> Path
 
 def _read_json_object(path: Path) -> dict[str, Any]:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"could not read behavior contract: {error}") from error
     if not isinstance(value, dict):

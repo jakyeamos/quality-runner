@@ -7,11 +7,12 @@ from typing import Any
 
 from quality_runner.artifacts import write_json
 from quality_runner.ci_gate_audit import audit_ci_gate_candidates
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.fleet.contracts import parse_as_of
 
 
 def add_ci_gate_audit_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "ci-gate-audit",

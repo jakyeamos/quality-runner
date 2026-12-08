@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from quality_runner.cli_parser_contract import CommandParsers
 from quality_runner.config import load_repo_config
 from quality_runner.web_readiness import (
     DEFAULT_REPORT_PATH,
@@ -13,7 +14,7 @@ from quality_runner.web_readiness import (
 
 
 def add_web_readiness_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: CommandParsers,
 ) -> None:
     parser = subparsers.add_parser(
         "web-readiness",
