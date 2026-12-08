@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import os
 import shlex
+import signal
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
+
+import pytest
 
 from quality_runner.fleet.coordinator import (
     coordinate_dynamic_result,
@@ -42,7 +48,12 @@ def test_coordinator_watchdog_returns_timeout_evidence_and_continues() -> None:
     assert result["implementation_allowed"] is False
 
 
-def test_coordinator_watchdog_cleans_interrupted_dynamic_process_group(tmp_path: Path) -> None:
+@pytest.mark.parametrize("startup_delay", [0.0, 0.75])
+def test_coordinator_watchdog_cleans_interrupted_dynamic_process_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, startup_delay: float
+) -> None:
+    ready = tmp_path / "ready"
+    go = tmp_path / "go"
     terminated = tmp_path / "terminated"
     survived = tmp_path / "survived"
     script = f"""
@@ -51,6 +62,7 @@ import signal
 import time
 from pathlib import Path
 
+time.sleep({startup_delay!r})
 child = os.fork()
 if child:
     os._exit(0)
@@ -60,6 +72,9 @@ def record_termination(*_args):
     time.sleep(2)
 
 signal.signal(signal.SIGTERM, record_termination)
+Path({str(ready)!r}).write_text("ready", encoding="utf-8")
+while not Path({str(go)!r}).exists():
+    time.sleep(0.01)
 time.sleep(2)
 Path({str(survived)!r}).write_text("survived\\n", encoding="utf-8")
 """
@@ -73,20 +88,48 @@ Path({str(survived)!r}).write_text("survived\\n", encoding="utf-8")
             runner=run_shell_command,
         )
 
-    started = time.monotonic()
-    result = coordinate_dynamic_result(
-        build=interrupted_builder,
-        coordinator_watchdog_timeout_seconds=0.5,
-        enabled=True,
-        timeout_seconds=30,
-        repository={"target_branch": {"branch": "dev", "head": "abc123"}},
+    # Start the real orphan fixture before measuring watchdog cleanup, so slow
+    # interpreter startup cannot race installation of its SIGTERM handler.
+    process = subprocess.Popen(
+        command,
+        cwd=tmp_path,
+        shell=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
     )
+    try:
+        ready_deadline = time.monotonic() + 5
+        while not ready.is_file() and time.monotonic() < ready_deadline:
+            time.sleep(0.01)
+        assert ready.is_file(), "child failed to install its signal handler"
+        monkeypatch.setattr(
+            "quality_runner.process_runner.subprocess.Popen",
+            lambda *_args, **_kwargs: process,
+        )
+        go.write_text("go", encoding="utf-8")
+        started = time.monotonic()
+        result = coordinate_dynamic_result(
+            build=interrupted_builder,
+            coordinator_watchdog_timeout_seconds=0.5,
+            enabled=True,
+            timeout_seconds=30,
+            repository={"target_branch": {"branch": "dev", "head": "abc123"}},
+        )
 
-    assert result["status"] == "timeout"
-    assert result["timeout_scope"] == "repository_dynamic"
-    assert time.monotonic() - started < 2
-    assert terminated.is_file()
-    assert not survived.exists()
+        assert result["status"] == "timeout"
+        assert result["timeout_scope"] == "repository_dynamic"
+        assert time.monotonic() - started < 2
+        assert terminated.is_file()
+        assert not survived.exists()
+    finally:
+        with suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=5)
+        for stream in (process.stdout, process.stderr):
+            if stream is not None:
+                stream.close()
 
 
 def test_coordinator_watchdog_is_not_applied_to_static_only_audits() -> None:

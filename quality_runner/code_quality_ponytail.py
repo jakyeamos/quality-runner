@@ -202,7 +202,7 @@ def _undocumented_env_flags(scanned_files: list[dict[str, Any]]) -> list[dict[st
                 file=str(occurrence["file"]),
                 line=int(occurrence["line"]),
                 rule_id="undocumented-env-flag",
-                evidence=str(occurrence["evidence"]),
+                evidence=f"{env_name}: {occurrence['evidence']}",
                 expected=f"Document {env_name} or remove the one-off configuration branch.",
                 risk="Undocumented single-read flags become invisible behavior switches.",
             )

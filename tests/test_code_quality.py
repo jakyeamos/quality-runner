@@ -751,3 +751,34 @@ def test_test_quality_findings_are_bounded_and_include_remediation_dispositions(
         audit_findings["structural-improve-tests-removed-behavior-lock"]["suggested_disposition"]
         == "delete_candidate"
     )
+
+
+def test_environment_flags_on_one_line_keep_distinct_task_identities(tmp_path: Path) -> None:
+    from quality_runner.code_quality import create_code_quality_scan
+    from quality_runner.task_findings import normalize_findings
+
+    source = "const head = process.env.GITHUB_SHA || process.env.HEAD_SHA;\n"
+    path = tmp_path / "src" / "revision.ts"
+    _write(path, source)
+
+    def identities() -> set[str]:
+        scan = create_code_quality_scan(tmp_path, scan={"run_id": "env-flags"}, config={})
+        rows = [row for row in scan["findings"] if row["rule_id"] == "undocumented-env-flag"]
+        normalized = normalize_findings(
+            code_quality_scan={"findings": rows, "coverage": "complete"},
+            security_scan={"candidates": [], "coverage": "complete"},
+            prevention={},
+        )
+        assert normalized["ambiguities"] == []
+        return {row["fingerprint"] for row in normalized["occurrences"]}
+
+    original = identities()
+    assert len(original) == 2
+    _write(path, "// Unrelated line insertion.\n" + source)
+    assert identities() == original
+    _write(tmp_path / "README.md", "GITHUB_SHA selects the CI revision.\n")
+    remaining = identities()
+    assert len(remaining) == 1
+    assert remaining < original
+    _write(tmp_path / "README.md", "GITHUB_SHA and HEAD_SHA select the revision.\n")
+    assert identities() == set()
