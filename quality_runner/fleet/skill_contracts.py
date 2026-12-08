@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner.fleet.contracts import MAX_DOCUMENT_BYTES, relative_path
+from quality_runner.json_types import JsonValue
 
 MAX_SKILLS = 120
 
@@ -99,14 +100,14 @@ def _declared_hosted_skill_paths(root: Path) -> list[Path]:
             or manifest_path.stat().st_size > MAX_DOCUMENT_BYTES
         ):
             return []
-        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
         return []
-    if not isinstance(payload, dict) or not isinstance(payload.get("skills"), list):
+    if not isinstance(payload, dict) or not isinstance(skills := payload.get("skills"), list):
         return []
 
     paths: list[Path] = []
-    for item in payload["skills"]:
+    for item in skills:
         if not isinstance(item, dict) or item.get("source") != "hosted":
             continue
         contract_path = item.get("contract_path")

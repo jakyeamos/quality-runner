@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.refresh_timeout import workflow_deadline
 
 MAX_DYNAMIC_COMMANDS = 8
@@ -42,7 +43,7 @@ def coordinate_dynamic_result(
         else dynamic_repository_watchdog_seconds(per_command_timeout)
     )
     repository = builder_arguments.get("repository", {})
-    target = repository.get("target_branch", {}) if isinstance(repository, dict) else {}
+    target: object = repository.get("target_branch", {}) if is_object_dict(repository) else {}
     try:
         with workflow_deadline(
             seconds=watchdog_timeout,
@@ -60,8 +61,8 @@ def coordinate_dynamic_result(
             "timeout_scope": "repository_dynamic",
             "watchdog_timeout_seconds": watchdog_timeout,
             "per_command_timeout_seconds": per_command_timeout,
-            "target_branch": target.get("branch") if isinstance(target, dict) else None,
-            "target_head": target.get("head") if isinstance(target, dict) else None,
+            "target_branch": target.get("branch") if is_object_dict(target) else None,
+            "target_head": target.get("head") if is_object_dict(target) else None,
             "commands": [],
             "implementation_allowed": False,
         }

@@ -6,7 +6,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from quality_runner.fleet.behavior_support import object_value as _object
+from quality_runner.fleet.behavior_support import object_values as _objects
 from quality_runner.fleet.contracts import digest
+from quality_runner.json_types import JsonValue
 from quality_runner.process_runner import run_command
 
 AUDIT_COVERAGE_SCHEMA = "quality-runner-audit-coverage/v1"
@@ -38,7 +41,7 @@ def load_custody_dispositions(path: Path | None) -> dict[str, list[dict[str, Any
 
     if path is None:
         return {}
-    payload = json.loads(path.expanduser().read_text(encoding="utf-8"))
+    payload: JsonValue = json.loads(path.expanduser().read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or payload.get("schema") != CUSTODY_DISPOSITION_SCHEMA:
         raise ValueError(f"unsupported custody disposition schema: {path}")
     raw_repositories = payload.get("repositories")
@@ -46,11 +49,13 @@ def load_custody_dispositions(path: Path | None) -> dict[str, list[dict[str, Any
         raise ValueError("custody disposition manifest repositories must be an object")
     result: dict[str, list[dict[str, Any]]] = {}
     for raw_path, raw_items in raw_repositories.items():
-        if not isinstance(raw_path, str) or not raw_path:
+        if not raw_path:
             raise ValueError("custody disposition repository paths must be non-empty strings")
         if not isinstance(raw_items, list) or not all(isinstance(item, dict) for item in raw_items):
             raise ValueError(f"custody dispositions for {raw_path} must be an array of objects")
-        result[str(Path(raw_path).expanduser().resolve())] = [dict(item) for item in raw_items]
+        result[str(Path(raw_path).expanduser().resolve())] = [
+            dict(item) for item in raw_items if isinstance(item, dict)
+        ]
     return result
 
 
@@ -536,14 +541,6 @@ def _git_lines(root: Path, *args: str) -> list[str] | None:
         return None
     stdout = result.get("stdout")
     return str(stdout).splitlines() if isinstance(stdout, str) else []
-
-
-def _object(value: object) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
-
-
-def _objects(value: object) -> list[dict[str, Any]]:
-    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
 def _text(value: object) -> str | None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, object_values
 from quality_runner.fleet.cache_design import assess_cache_design
 from quality_runner.fleet.contracts import (
     FLEET_STANDARD_REPORT_SCHEMA,
@@ -17,7 +18,7 @@ def cache_design_finding_arguments(
 ) -> dict[str, Any]:
     cache_config = config.get("cache_design")
     measurement_options: dict[str, Any] = {}
-    if isinstance(cache_config, dict):
+    if is_object_dict(cache_config):
         max_entries = cache_config.get("measurement_max_entries")
         if isinstance(max_entries, int) and not isinstance(max_entries, bool) and max_entries > 0:
             measurement_options["max_entries"] = max_entries
@@ -114,18 +115,18 @@ def build_standard_report(
     score_counts: dict[str, int] = {}
     for result in sorted(repositories, key=lambda item: str(item.get("repo_id", ""))):
         repository_path = _repository_path(result, projects_root)
-        assessments = []
+        assessments: list[dict[str, object]] = []
         for dimension in dimensions:
             finding = next(
                 (
                     item
                     for item in result.get("findings", [])
-                    if isinstance(item, dict) and item.get("dimension") == dimension
+                    if is_object_dict(item) and item.get("dimension") == dimension
                 ),
                 None,
             )
             if finding is None:
-                assessment = {
+                assessment: dict[str, object] = {
                     "dimension": dimension,
                     "status": "unknown",
                     "score": None,
@@ -139,7 +140,9 @@ def build_standard_report(
                     "score": finding.get("score"),
                     "message": str(finding.get("message", "")),
                     "evidence": [
-                        item for item in finding.get("evidence", []) if isinstance(item, dict)
+                        item
+                        for item in object_values(finding.get("evidence", []))
+                        if is_object_dict(item)
                     ][:12],
                 }
             status = str(assessment["status"])
@@ -186,9 +189,11 @@ def build_standard_report(
 
 def _repository_path(result: dict[str, Any], projects_root: Path) -> str | None:
     repository = result.get("repository")
-    if not isinstance(repository, dict) or not isinstance(repository.get("primary_path"), str):
+    if not is_object_dict(repository) or not isinstance(
+        primary_path := repository.get("primary_path"), str
+    ):
         return None
-    primary_path = Path(repository["primary_path"]).expanduser().resolve()
+    primary_path = Path(primary_path).expanduser().resolve()
     try:
         return primary_path.relative_to(projects_root.expanduser().resolve()).as_posix()
     except ValueError:

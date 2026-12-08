@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from quality_runner.json_types import JsonValue
+
 
 def _git_text(root: Path, *args: str) -> str | None:
     try:
@@ -46,11 +48,14 @@ def records(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
     }
     for path in sorted((root / ".pronto" / "wip").glob("*.json")):
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
+            value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             errors.append(f"{path}: invalid JSON: {error}")
             continue
-        missing = sorted(required - set(value)) if isinstance(value, dict) else ["object"]
+        if not isinstance(value, dict):
+            errors.append(f"{path}: missing fields: object")
+            continue
+        missing = sorted(required - set(value))
         if missing:
             errors.append(f"{path}: missing fields: {', '.join(missing)}")
             continue

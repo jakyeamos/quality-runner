@@ -8,6 +8,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, cast
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.strict_baseline import STRICT_BASELINE_SCHEMA
 
 STRICT_CONFIG_PATH = Path("pyrightconfig.strict.json")
@@ -114,10 +115,10 @@ def _toml_strict_surface(
         return _blocked_surface(provider, path, str(error))
     current: object = payload
     for key in section:
-        if not isinstance(current, dict) or key not in current:
+        if not is_object_dict(current) or key not in current:
             return None
         current = current[key]
-    config = cast(dict[str, object], current) if isinstance(current, dict) else {}
+    config = cast(dict[str, object], current) if is_object_dict(current) else {}
     return _configured_surface(provider, path, config.get("typeCheckingMode") == "strict")
 
 
@@ -126,7 +127,7 @@ def _basedpyright_surface(config_path: Path, baseline_path: Path) -> dict[str, A
         config = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return _blocked_surface("BasedPyright", config_path, str(error))
-    config_payload = cast(dict[str, object], config) if isinstance(config, dict) else {}
+    config_payload = cast(dict[str, object], config) if is_object_dict(config) else {}
     strict = config_payload.get("typeCheckingMode") == "strict"
     if not strict:
         return _blocked_surface("BasedPyright", config_path, "typeCheckingMode is not strict")
@@ -157,7 +158,7 @@ def _json_strict_surface(provider: str, path: Path) -> dict[str, Any]:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return _blocked_surface(provider, path, str(error))
-    payload_map = cast(dict[str, object], payload) if isinstance(payload, dict) else {}
+    payload_map = cast(dict[str, object], payload) if is_object_dict(payload) else {}
     strict = payload_map.get("typeCheckingMode") == "strict"
     return _configured_surface(provider, path, strict)
 
@@ -211,10 +212,10 @@ def _blocked_surface(provider: str, path: Path, detail: str) -> dict[str, Any]:
 
 def _command_surface(scan: dict[str, Any], command_name: str) -> bool:
     commands = scan.get("quality_commands")
-    if not isinstance(commands, list):
+    if not is_object_list(commands):
         return False
-    for raw_item in cast(list[object], commands):
-        if not isinstance(raw_item, dict):
+    for raw_item in commands:
+        if not is_object_dict(raw_item):
             continue
         item = cast(dict[str, object], raw_item)
         command = str(item.get("command", "")).lower()
@@ -268,7 +269,7 @@ def assess_strict_type_debt(root: Path) -> dict[str, Any]:
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return _blocked("Strict BasedPyright baseline is unreadable.", baseline_path, str(error))
-    if not isinstance(baseline, dict):
+    if not is_object_dict(baseline):
         return _blocked(
             "Strict BasedPyright baseline is not a JSON object.",
             baseline_path,
@@ -278,7 +279,7 @@ def assess_strict_type_debt(root: Path) -> dict[str, Any]:
     baseline_map = cast(dict[str, object], baseline)
     legacy = baseline_map.get("legacy")
     coverage = baseline_map.get("coverage")
-    legacy_map = cast(dict[str, object], legacy) if isinstance(legacy, dict) else {}
+    legacy_map = cast(dict[str, object], legacy) if is_object_dict(legacy) else {}
     occurrences = legacy_map.get("occurrences")
     if (
         baseline_map.get("schema") != STRICT_BASELINE_SCHEMA
@@ -286,7 +287,7 @@ def assess_strict_type_debt(root: Path) -> dict[str, Any]:
         or not isinstance(occurrences, int)
         or isinstance(occurrences, bool)
         or occurrences < 0
-        or not isinstance(coverage, dict)
+        or not is_object_dict(coverage)
         or cast(dict[str, object], coverage).get("state") != "complete"
     ):
         return _blocked(

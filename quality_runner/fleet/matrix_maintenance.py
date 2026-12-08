@@ -5,16 +5,27 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.change_matrix import (
     MATRIX_SCHEMA,
     POINTER_SCHEMA,
     REPOSITORY_MATRIX_PATHS,
     SKILL_MATRIX_GLOB,
-    _nonempty,
-    _parse_date,
-    _result,
-    _string_list,
-    _unknown,
+)
+from quality_runner.fleet.change_matrix import (
+    nonempty as _nonempty,
+)
+from quality_runner.fleet.change_matrix import (
+    parse_date as _parse_date,
+)
+from quality_runner.fleet.change_matrix import (
+    result as _result,
+)
+from quality_runner.fleet.change_matrix import (
+    string_list as _string_list,
+)
+from quality_runner.fleet.change_matrix import (
+    unknown as _unknown,
 )
 from quality_runner.fleet.contracts import (
     FRESHNESS_DAYS,
@@ -84,7 +95,7 @@ def assess_matrix_maintenance(
         return _unknown(str(loaded["display_path"]), str(loaded["error"]))
     payload = loaded.get("payload")
     display_path = str(loaded["display_path"])
-    if not isinstance(payload, dict):
+    if not is_object_dict(payload):
         return _unknown(display_path, "Matrix root must be an object.")
     if payload.get("schema_version") != MATRIX_SCHEMA:
         return _unknown(display_path, "Unsupported or missing matrix schema_version.")
@@ -93,7 +104,7 @@ def assess_matrix_maintenance(
     if not _nonempty(payload.get("owner")):
         problems.append("matrix owner is missing")
     subject = payload.get("subject")
-    if not isinstance(subject, dict) or not _nonempty(subject.get("id")):
+    if not is_object_dict(subject) or not _nonempty(subject.get("id")):
         problems.append("subject identity is missing")
     reviewed = _parse_date(payload.get("last_reviewed"))
     as_of_date = _parse_date(as_of)
@@ -103,7 +114,7 @@ def assess_matrix_maintenance(
         problems.append("matrix is stale")
 
     surfaces = payload.get("surfaces")
-    if not isinstance(surfaces, list) or not surfaces:
+    if not is_object_list(surfaces) or not surfaces:
         return _result(
             score=2,
             status="stale" if "matrix is stale" in problems else "incomplete",
@@ -114,7 +125,7 @@ def assess_matrix_maintenance(
         (
             surface
             for surface in surfaces
-            if isinstance(surface, dict) and surface.get("id") == MATRIX_MAINTENANCE_STANDARD
+            if is_object_dict(surface) and surface.get("id") == MATRIX_MAINTENANCE_STANDARD
         ),
         None,
     )
@@ -132,7 +143,7 @@ def assess_matrix_maintenance(
             ),
         )
 
-    if not isinstance(maintenance, dict):
+    if not is_object_dict(maintenance):
         return _result(
             score=2,
             status="incomplete",
@@ -213,10 +224,10 @@ def assess_matrix_maintenance(
         )
 
     operation_evidence = payload.get("operation_evidence")
-    exercised = isinstance(operation_evidence, dict) and all(
-        isinstance(operation_evidence.get(operation), dict)
-        and operation_evidence[operation].get("status") == "passed"
-        and _string_list(operation_evidence[operation].get("evidence"))
+    exercised = is_object_dict(operation_evidence) and all(
+        is_object_dict(entry := operation_evidence.get(operation))
+        and entry.get("status") == "passed"
+        and _string_list(entry.get("evidence"))
         for operation in ("add", "change", "remove")
     )
     return _result(
@@ -255,7 +266,7 @@ def _load_matrix_document(
             "display_path": display_path,
             "error": f"Matrix is unreadable or invalid JSON: {error}",
         }
-    if not isinstance(payload, dict):
+    if not is_object_dict(payload):
         return {"display_path": display_path, "error": "Matrix root must be an object."}
     if payload.get("schema_version") != POINTER_SCHEMA:
         return {"display_path": display_path, "payload": payload}

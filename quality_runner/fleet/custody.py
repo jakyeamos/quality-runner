@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.behavior_support import iso_timestamp, string_value, string_values
 from quality_runner.fleet.wip import records as read_wip_records
 from quality_runner.fleet.workspace_policy import (
@@ -23,6 +24,7 @@ from quality_runner.fleet.workspace_policy import (
     load_workspace_policy,
     workspace_policy_projection,
 )
+from quality_runner.json_types import JsonValue
 
 CUSTODY_VALIDATION_SCHEMA = "quality-runner-custody-validation/v1"
 TASK_SCHEMA = "isolated-change-task/v2"
@@ -142,8 +144,8 @@ def _live_state(root: Path, records: list[dict[str, Any]]) -> dict[str, dict[str
 def _receipt_integrity(payload: dict[str, Any]) -> str:
     schema = string_value(payload.get("schema_version"))
     integrity = payload.get("integrity")
-    algorithm = integrity.get("algorithm") if isinstance(integrity, dict) else None
-    digest = integrity.get("digest") if isinstance(integrity, dict) else None
+    algorithm = integrity.get("algorithm") if is_object_dict(integrity) else None
+    digest = integrity.get("digest") if is_object_dict(integrity) else None
     if schema == TASK_SCHEMA:
         if (
             algorithm == "hmac-sha256"
@@ -170,7 +172,7 @@ def _receipt_files(root: Path) -> list[tuple[Path, dict[str, Any]]]:
     result: list[tuple[Path, dict[str, Any]]] = []
     for path in sorted(receipt_root.glob("*.json")):
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
+            value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
             payload = value if isinstance(value, dict) else {}
             if not payload:
                 payload = {"schema_version": "invalid", "error": "JSON root must be an object"}
@@ -439,7 +441,7 @@ def custody_validation_payload(
         )
         for receipt_path, payload in receipts
     ]
-    overlaps = []
+    overlaps: list[dict[str, object]] = []
     for index, left in enumerate(lanes):
         for right in lanes[index + 1 :]:
             paths = _overlap_paths(left, right)

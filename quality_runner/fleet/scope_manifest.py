@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.contracts import digest
 
 FLEET_SCOPE_MANIFEST_SCHEMA = "quality-runner-fleet-scope/v1"
@@ -28,7 +29,7 @@ def build_fleet_scope_manifest_from_pronto_status(
         status = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError(f"Pronto status snapshot is not valid JSON: {source}") from error
-    if not isinstance(status, dict):
+    if not is_object_dict(status):
         raise ValueError("Pronto status snapshot must be a JSON object")
     generated_at = _required_string(status, "generated_at")
     try:
@@ -36,14 +37,14 @@ def build_fleet_scope_manifest_from_pronto_status(
     except ValueError as error:
         raise ValueError("Pronto status generated_at must be ISO-8601") from error
     raw_repositories = status.get("repositories")
-    if not isinstance(raw_repositories, list) or not raw_repositories:
+    if not is_object_list(raw_repositories) or not raw_repositories:
         raise ValueError("Pronto status repositories must be a non-empty array")
 
     root = projects_root.expanduser().resolve()
     repositories: list[dict[str, str]] = []
     seen: set[str] = set()
     for index, item in enumerate(raw_repositories):
-        if not isinstance(item, dict):
+        if not is_object_dict(item):
             raise ValueError(f"Pronto status repository {index} must be an object")
         raw_path = _required_string(item, "path")
         repository = Path(raw_path).expanduser().resolve()
@@ -95,7 +96,7 @@ def load_fleet_scope_manifest(path: Path, *, projects_root: Path) -> dict[str, A
         payload = json.loads(source.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError(f"fleet scope manifest is not valid JSON: {source}") from error
-    if not isinstance(payload, dict) or payload.get("schema") != FLEET_SCOPE_MANIFEST_SCHEMA:
+    if not is_object_dict(payload) or payload.get("schema") != FLEET_SCOPE_MANIFEST_SCHEMA:
         raise ValueError(
             f"fleet scope manifest must declare schema {FLEET_SCOPE_MANIFEST_SCHEMA}: {source}"
         )
@@ -108,14 +109,14 @@ def load_fleet_scope_manifest(path: Path, *, projects_root: Path) -> dict[str, A
         raise ValueError("fleet scope manifest generated_at must be ISO-8601") from error
 
     raw_repositories = payload.get("repositories")
-    if not isinstance(raw_repositories, list) or not raw_repositories:
+    if not is_object_list(raw_repositories) or not raw_repositories:
         raise ValueError("fleet scope manifest repositories must be a non-empty array")
 
     root = projects_root.expanduser().resolve()
     normalized: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
     for index, raw_repository in enumerate(raw_repositories):
-        if not isinstance(raw_repository, dict):
+        if not is_object_dict(raw_repository):
             raise ValueError(f"fleet scope manifest repository {index} must be an object")
         raw_path = _required_string(raw_repository, "path")
         resolved = Path(raw_path).expanduser().resolve()
@@ -222,17 +223,17 @@ def population_coverage(
     }
 
 
-def _required_string(payload: dict[str, Any], key: str) -> str:
+def _required_string(payload: dict[object, object], key: str) -> str:
     value = payload.get(key)
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"fleet scope manifest field is missing: {key}")
     return value.strip()
 
 
-def _distribution_attestation(value: Any, *, index: int) -> dict[str, str] | None:
+def _distribution_attestation(value: object, *, index: int) -> dict[str, str] | None:
     if value is None:
         return None
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         raise ValueError(f"fleet scope manifest repository {index} distribution must be an object")
     visibility = _required_string(value, "visibility")
     if visibility not in _DISTRIBUTION_VISIBILITY:

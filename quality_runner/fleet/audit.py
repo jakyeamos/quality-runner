@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from quality_runner.artifacts import write_json, write_text
 from quality_runner.ci_gate_audit import audit_ci_gate_candidates
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet import audit_artifacts, audit_coverage
 from quality_runner.fleet.contracts import (
     FLEET_AUDIT_SCHEMA,
@@ -200,18 +201,20 @@ def fleet_audit_payload(
         standard=standard,
         population_coverage=coverage,
     )
+    inventory_scope = (
+        "complete repository population from a validated scope manifest"
+        if scope_manifest_payload is not None
+        else "explicit repository paths under the bounded projects root"
+        if resolved_repository_paths is not None
+        else "all repository identities under the bounded projects root"
+    )
+    inventory_repositories = [item["repository"] for item in results]
     inventory = {
         "schema": FLEET_INVENTORY_SCHEMA,
         "audit_id": audit_id,
         "as_of": resolved_as_of,
         "projects_root": str(root),
-        "scope": (
-            "complete repository population from a validated scope manifest"
-            if scope_manifest_payload is not None
-            else "explicit repository paths under the bounded projects root"
-            if resolved_repository_paths is not None
-            else "all repository identities under the bounded projects root"
-        ),
+        "scope": inventory_scope,
         "population_coverage": coverage,
         "dynamic_policy": {
             "enabled": dynamic,
@@ -230,12 +233,12 @@ def fleet_audit_payload(
             else None,
         },
         "fleet_policy": {**fleet_policy, "applies_to": "automatic discovery"},
-        "repositories": [item["repository"] for item in results],
+        "repositories": inventory_repositories,
         "provenance_hash": digest(
             {
                 "audit_id": audit_id,
                 "as_of": resolved_as_of,
-                "repositories": [item["repository"] for item in results],
+                "repositories": inventory_repositories,
                 **({"standard": standard} if standard is not None else {}),
             }
         ),
@@ -263,7 +266,7 @@ def fleet_audit_payload(
         # unfolded primary worktree. The
         # persisted QR repository identity still retains the original primary
         # path and all custody/audit-coverage evidence.
-        mac_control_repository_paths = _mac_control_repository_paths(inventory["repositories"])
+        mac_control_repository_paths = _mac_control_repository_paths(inventory_repositories)
         try:
             mac_control_audit = mac_control_audit_payload(
                 projects_root=root,
@@ -297,7 +300,7 @@ def fleet_audit_payload(
             audit_id=audit_id,
             as_of=resolved_as_of,
             projects_root=root,
-            scope=inventory["scope"],
+            scope=inventory_scope,
             repositories=results,
             standard=standard,
         )
@@ -386,13 +389,13 @@ def _mac_control_repository_paths(repositories: Sequence[dict[str, Any]]) -> lis
     paths: list[Path] = []
     for repository in repositories:
         target = repository.get("target_branch")
-        target_head = target.get("head") if isinstance(target, dict) else None
-        target_checkout_id = target.get("checkout_id") if isinstance(target, dict) else None
+        target_head = target.get("head") if is_object_dict(target) else None
+        target_checkout_id = target.get("checkout_id") if is_object_dict(target) else None
         exact_checkout = next(
             (
                 checkout
                 for checkout in repository.get("checkouts", [])
-                if isinstance(checkout, dict)
+                if is_object_dict(checkout)
                 and isinstance(checkout.get("path"), str)
                 and checkout.get("exists") is True
                 and (
@@ -472,6 +475,7 @@ def fleet_report_payload(
     artifact_root = audit_artifacts.resolve_artifact_root(output_dir, audit_id)
     summary = audit_artifacts.read_json(artifact_root / "summary.json")
     projection = public_projection(summary)
+    publication: dict[str, bool | str] = {"manual_review_required": True, "published": False}
     report = {
         "schema": FLEET_REPORT_SCHEMA,
         "status": "review_required",
@@ -480,7 +484,7 @@ def fleet_report_payload(
         "summary": projection,
         "methodology": summary.get("methodology"),
         "privacy": projection.get("privacy"),
-        "publication": {"manual_review_required": True, "published": False},
+        "publication": publication,
     }
     standard = summary.get("standard")
     if isinstance(standard, str) and standard:
@@ -488,7 +492,7 @@ def fleet_report_payload(
         if standard_report_path.is_file():
             report["standard"] = standard
             report["standard_report"] = audit_artifacts.read_json(standard_report_path)
-            report["publication"]["canonical_maturity_feed"] = "not_applicable"
+            publication["canonical_maturity_feed"] = "not_applicable"
     paths = {
         "report_json": str(write_json(artifact_root / "report.json", report)),
         "report_md": str(write_text(artifact_root / "report.md", report_markdown(report))),

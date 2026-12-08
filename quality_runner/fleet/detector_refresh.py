@@ -10,6 +10,7 @@ from typing import Any
 
 from quality_runner._version import __version__
 from quality_runner.artifacts import prepare_safe_directory, write_json
+from quality_runner.collection_types import is_object_dict, is_object_list, object_values
 from quality_runner.fleet.anti_slop import (
     ANTI_SLOP_DETECTOR,
     ANTI_SLOP_PRESET,
@@ -28,6 +29,7 @@ from quality_runner.fleet.repository_lifecycle import (
     documented_archival_repository,
     documented_deprecated_repository,
 )
+from quality_runner.json_types import JsonValue
 from quality_runner.workflow import refresh_payload
 
 DETECTOR_REFRESH_SCHEMA = "quality-runner-fleet-detector-refresh/v1"
@@ -173,7 +175,7 @@ def _refresh_repository(
         ),
         None,
     )
-    if not isinstance(source_checkout, dict) or not source_checkout.get("path"):
+    if not is_object_dict(source_checkout) or not source_checkout.get("path"):
         result["reason"] = "target checkout record is missing"
         return result
     source = Path(str(source_checkout["path"])).expanduser().resolve()
@@ -269,7 +271,7 @@ def _refresh_repository(
                 detector_provenance=(
                     [detector_result["receipt"]]
                     if detector_result is not None
-                    and isinstance(detector_result.get("receipt"), dict)
+                    and is_object_dict(detector_result.get("receipt"))
                     else []
                 ),
             )
@@ -313,14 +315,15 @@ def _incomplete_refresh_diagnostics(
     phases: dict[str, dict[str, Any]] = {}
     for phase in ("inspect", "run", "verify"):
         compact: dict[str, Any] = {}
-        if isinstance(phase_payloads, dict) and isinstance(phase_payloads.get(phase), dict):
-            phase_payload = phase_payloads[phase]
+        if is_object_dict(phase_payloads) and is_object_dict(
+            phase_payload := phase_payloads.get(phase)
+        ):
             for key in ("run_id", "status", "reason", "timeout_scope", "timeout_seconds"):
                 value = phase_payload.get(key)
                 if value is not None and isinstance(value, (str, int, float, bool)):
                     compact[key] = value
-        if isinstance(timings, dict) and isinstance(timings.get(phase), dict):
-            timing_status = timings[phase].get("status")
+        if is_object_dict(timings) and is_object_dict(timing := timings.get(phase)):
+            timing_status = timing.get("status")
             if isinstance(timing_status, str):
                 compact["timing_status"] = timing_status
         if compact:
@@ -336,10 +339,10 @@ def _incomplete_refresh_diagnostics(
 
 def _incomplete_refresh_reason(diagnostics: dict[str, Any]) -> str:
     phases = diagnostics.get("phases")
-    if isinstance(phases, dict):
+    if is_object_dict(phases):
         for phase in ("inspect", "run", "verify"):
             details = phases.get(phase)
-            if not isinstance(details, dict):
+            if not is_object_dict(details):
                 continue
             status = details.get("status") or details.get("timing_status")
             reason = details.get("reason")
@@ -386,8 +389,8 @@ def _resolve_detector_target(repository: dict[str, Any], *, override: str | None
     checkouts = [
         checkout
         for checkout in repository.get("checkouts", [])
-        if isinstance(checkout, dict)
-        and branch in checkout.get("local_branches", [])
+        if is_object_dict(checkout)
+        and branch in object_values(checkout.get("local_branches", []))
         and checkout.get("path")
     ]
     checkouts.sort(
@@ -418,13 +421,13 @@ def _merge_external_detector(
     *, worktree: Path, run_ids: list[str], detector_result: dict[str, Any]
 ) -> None:
     receipt = detector_result.get("receipt")
-    if not isinstance(receipt, dict):
+    if not is_object_dict(receipt):
         raise ValueError("external detector result is missing provenance")
     for run_id in run_ids:
         scan_path = worktree / ".quality-runner" / "runs" / run_id / "code-quality-scan.json"
         if not scan_path.is_file():
             raise ValueError(f"external detector scan target is missing: {scan_path}")
-        payload = json.loads(scan_path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(scan_path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError(f"external detector scan target is not an object: {scan_path}")
         merged = merge_anti_slop_scan(payload, detector_result)
@@ -442,7 +445,7 @@ def _finding_count(root: Path, run_ids: list[str]) -> int | None:
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
         findings = payload.get("findings")
-        if isinstance(findings, list):
+        if is_object_list(findings):
             return len(findings)
     return None
 

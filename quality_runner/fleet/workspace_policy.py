@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner.fleet.behavior_support import iso_timestamp
+from quality_runner.json_types import JsonValue
 
 WORKSPACE_POLICY_SCHEMA = "workspace-policy/v1"
 WORKSPACE_FLEET_MANIFEST_SCHEMA = "workspace-fleet-manifest/v1"
@@ -26,7 +27,7 @@ ROLE_TARGETS: dict[str, int | None] = {
     "role_unresolved": None,
 }
 
-EXPECTED_CANONICAL_ROLES = {
+EXPECTED_CANONICAL_ROLES: dict[str, set[str]] = {
     "production_product": {"release", "integration"},
     "supporting_project": {"working"},
     "role_unresolved": set(),
@@ -37,7 +38,7 @@ def _error(message: str) -> ValueError:
     return ValueError(f"workspace policy: {message}")
 
 
-def _object(value: Any, context: str) -> dict[str, Any]:
+def _object(value: JsonValue, context: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise _error(f"{context} must be an object")
     return value
@@ -67,7 +68,7 @@ def validate_workspace_policy(value: Mapping[str, Any]) -> dict[str, Any]:
             "repository_role must be production_product, supporting_project, or role_unresolved"
         )
 
-    canonical_value = payload.get("canonical_workspaces")
+    canonical_value: JsonValue = payload.get("canonical_workspaces")
     if not isinstance(canonical_value, list):
         raise _error("canonical_workspaces must be an array")
     canonical: list[dict[str, Any]] = []
@@ -109,7 +110,7 @@ def validate_workspace_policy(value: Mapping[str, Any]) -> dict[str, Any]:
             f"canonical workspace roles do not match {role}; missing={missing}, extra={extra}"
         )
 
-    retention_value = payload.get("retention_exceptions", [])
+    retention_value: JsonValue = payload.get("retention_exceptions", [])
     if not isinstance(retention_value, list):
         raise _error("retention_exceptions must be an array")
     retention: list[dict[str, str]] = []

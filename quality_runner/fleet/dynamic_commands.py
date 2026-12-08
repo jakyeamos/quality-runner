@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.config import load_repo_config
 from quality_runner.fleet.contracts import hash_text, redact_text
 from quality_runner.process_runner import run_shell_command
@@ -106,7 +107,7 @@ def configured_gate_timeouts(worktree: Path) -> dict[str, int]:
         configured = load_repo_config(worktree).get("gate_timeouts", {})
     except OSError:
         return {}
-    if not isinstance(configured, dict):
+    if not is_object_dict(configured):
         return {}
     return {
         str(capability_id): seconds

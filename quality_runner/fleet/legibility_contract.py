@@ -5,6 +5,8 @@ from datetime import date
 from pathlib import Path
 from typing import cast
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+
 
 def maintained_control(*, root: Path, dimension: str, as_of: str) -> list[dict[str, str]] | None:
     """Return structured control evidence only when its local contract is complete."""
@@ -20,31 +22,27 @@ def maintained_control(*, root: Path, dimension: str, as_of: str) -> list[dict[s
         return None
     if (date.fromisoformat(as_of[:10]) - reviewed).days > 35:
         return None
-    if not isinstance(controls, list):
+    if not is_object_list(controls):
         return None
     control = next(
-        (
-            item
-            for item in controls
-            if isinstance(item, dict) and item.get("dimension") == dimension
-        ),
+        (item for item in controls if is_object_dict(item) and item.get("dimension") == dimension),
         None,
     )
-    if not isinstance(control, dict):
+    if not is_object_dict(control):
         return None
     evidence = control.get("evidence")
     validation = control.get("validation")
     validation_evidence = control.get("validation_evidence")
     enforcement = control.get("enforcement")
     values = (evidence, validation, validation_evidence)
-    if not all(isinstance(value, list) and value for value in values):
+    if not all(is_object_list(value) and value for value in values):
         return None
     if not all(
         all(isinstance(item, str) and item for item in cast(list[object], value))
         for value in values
     ):
         return None
-    if not isinstance(enforcement, dict) or enforcement.get("mode") not in {"required", "routed"}:
+    if not is_object_dict(enforcement) or enforcement.get("mode") not in {"required", "routed"}:
         return None
     resolved_evidence: list[dict[str, str]] = []
     for relative_path in cast(list[str], evidence):

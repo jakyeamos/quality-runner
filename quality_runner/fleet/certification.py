@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from quality_runner.artifacts import write_json, write_text
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.audit import (
     fleet_audit_payload,
     fleet_replay_payload,
@@ -374,7 +375,7 @@ def _blocking_reasons(
     ]
     if projection.get("maturity_status") != "certified":
         for gap in cast(list[object], projection.get("dimension_gaps", []))[:8]:
-            if isinstance(gap, dict):
+            if is_object_dict(gap):
                 dimension = gap.get("dimension")
                 if isinstance(dimension, str) and dimension:
                     reasons.append(f"dimension_gap:{dimension}")
@@ -429,7 +430,7 @@ def _replay_payload(artifact_root: Path) -> dict[str, Any]:
 
 def _read_object(path: Path) -> dict[str, Any]:
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
+    if not is_object_dict(payload):
         raise ValueError(f"expected a JSON object: {path}")
     return cast(dict[str, Any], payload)
 
@@ -442,13 +443,13 @@ def _required_string(payload: Mapping[str, Any], key: str) -> str:
 
 
 def _object(value: object) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+    return cast(dict[str, Any], value) if is_object_dict(value) else {}
 
 
 def _objects(value: object) -> list[dict[str, Any]]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
-    return [cast(dict[str, Any], item) for item in value if isinstance(item, dict)]
+    return [cast(dict[str, Any], item) for item in value if is_object_dict(item)]
 
 
 def _markdown(payload: Mapping[str, Any]) -> str:

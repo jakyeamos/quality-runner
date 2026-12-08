@@ -1,21 +1,24 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from quality_runner.fleet.discovery import _ahead_behind, _git_output
+from quality_runner.collection_types import is_object_dict, object_values
+from quality_runner.fleet.discovery import ahead_behind as _ahead_behind
+from quality_runner.fleet.discovery import git_output as _git_output
 
 
 def resolve_target_branch(
     repository: dict[str, Any], *, override: str | None = None
 ) -> dict[str, Any]:
-    checkouts = [item for item in repository.get("checkouts", []) if isinstance(item, dict)]
+    checkouts = [item for item in repository.get("checkouts", []) if is_object_dict(item)]
     branches = sorted(
         {
             branch
             for checkout in checkouts
-            for branch in checkout.get("local_branches", [])
+            for branch in object_values(checkout.get("local_branches", []))
             if isinstance(branch, str) and branch
         }
     )
@@ -109,7 +112,7 @@ def _select_branch(
 def _target_result(
     branch: str,
     source: str,
-    checkout: dict[str, Any],
+    checkout: Mapping[object, object],
     state: dict[str, Any],
     *,
     head: str | None = None,
@@ -125,14 +128,16 @@ def _target_result(
     }
 
 
-def _branch_head(checkout: dict[str, Any], branch: str) -> str | None:
+def _branch_head(checkout: Mapping[object, object], branch: str) -> str | None:
     path = checkout.get("path")
     if not isinstance(path, str) or not path:
         return None
     return _git_output(Path(path), "rev-parse", "--verify", f"refs/heads/{branch}")
 
 
-def _branch_state(checkout: dict[str, Any], branch: str, head: str | None) -> dict[str, Any]:
+def _branch_state(
+    checkout: Mapping[object, object], branch: str, head: str | None
+) -> dict[str, Any]:
     if not head:
         return {
             "status": "blocked",
@@ -192,7 +197,7 @@ def _branch_state(checkout: dict[str, Any], branch: str, head: str | None) -> di
     }
 
 
-def _target_state(checkout: dict[str, Any]) -> dict[str, Any]:
+def _target_state(checkout: Mapping[object, object]) -> dict[str, Any]:
     checks = (
         (checkout.get("exists") is not True, "target checkout does not exist"),
         (checkout.get("detached") is True, "target checkout is detached"),
@@ -243,7 +248,7 @@ def _documented_branch(repository: dict[str, Any]) -> tuple[str, str] | None:
 
 def _remote_default_branch(repository: dict[str, Any], branches: list[str]) -> str | None:
     for checkout in repository.get("checkouts", []):
-        if not isinstance(checkout, dict) or checkout.get("exists") is not True:
+        if not is_object_dict(checkout) or checkout.get("exists") is not True:
             continue
         raw_path = checkout.get("path")
         if not isinstance(raw_path, str) or not raw_path:

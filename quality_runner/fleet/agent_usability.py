@@ -220,7 +220,7 @@ def assess_agent_usability(
 
     applicable_lanes = [lane for lane in lanes if lane["applicable"]]
     covered_lane_count = sum(
-        1 for lane in applicable_lanes if isinstance(lane.get("score"), int) and lane["score"] >= 3
+        1 for lane in applicable_lanes if isinstance(score := lane.get("score"), int) and score >= 3
     )
     if not applicable_lanes:
         status = "not_applicable"

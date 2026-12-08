@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, object_values
 from quality_runner.fleet.cache_design_measurement import (
     discover_candidates,
     measure_tree,
     surface_projection,
 )
+from quality_runner.json_types import JsonValue
 
 CACHE_DESIGN_ASSESSMENT_SCHEMA = "quality-runner-cache-design-assessment-v1"
 DEFAULT_MAX_ENTRIES = 250_000
@@ -171,11 +173,11 @@ def _candidate_spec(root: Path, candidate: Path) -> SurfaceSpec:
 
 def _custom_specs(config: dict[str, Any]) -> list[SurfaceSpec]:
     section = config.get("cache_design")
-    if not isinstance(section, dict):
+    if not is_object_dict(section):
         return []
     specs: list[SurfaceSpec] = []
-    for item in section.get("paths", []):
-        if not isinstance(item, dict):
+    for item in object_values(section.get("paths", [])):
+        if not is_object_dict(item):
             continue
         specs.append(
             SurfaceSpec(
@@ -197,24 +199,13 @@ def _effective_specs(custom: list[SurfaceSpec]) -> list[SurfaceSpec]:
     known: list[SurfaceSpec] = []
     for item in _KNOWN_SURFACES:
         override = overrides.pop(item.path, None)
-        known.append(
-            SurfaceSpec(**{**override.__dict__, "exclude": item.exclude})
-            if override is not None
-            else item
-        )
+        known.append(replace(override, exclude=item.exclude) if override is not None else item)
     specs = [*known, *sorted(overrides.values(), key=lambda item: item.path)]
     result: list[SurfaceSpec] = []
     for item in specs:
         prefix = f"{item.path}/"
         nested = tuple(candidate.path for candidate in specs if candidate.path.startswith(prefix))
-        result.append(
-            SurfaceSpec(
-                **{
-                    **item.__dict__,
-                    "exclude": tuple(sorted(set(item.exclude) | set(nested))),
-                }
-            )
-        )
+        result.append(replace(item, exclude=tuple(sorted(set(item.exclude) | set(nested)))))
     return result
 
 
@@ -335,7 +326,7 @@ def _receipt_evidence(root: Path, as_of: str) -> dict[str, Any]:
     if not path.is_file() or path.is_symlink():
         return {"available": False, "qualifies_for_level_4": False, "snapshot_count": 0}
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: dict[str, JsonValue] = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {"available": False, "qualifies_for_level_4": False, "snapshot_count": 0}
     snapshots = payload.get("snapshots")

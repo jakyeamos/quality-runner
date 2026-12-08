@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import hash_text
+from quality_runner.json_types import JsonValue
 
 
 def compatible_dependency_source(
@@ -15,7 +17,7 @@ def compatible_dependency_source(
         return default
     candidates = [default]
     for checkout in repository.get("checkouts", []):
-        if not isinstance(checkout, dict) or checkout.get("exists") is not True:
+        if not is_object_dict(checkout) or checkout.get("exists") is not True:
             continue
         raw_path = checkout.get("path")
         if not isinstance(raw_path, str) or not raw_path:
@@ -37,7 +39,7 @@ def compatible_local_dependency_source(
     """Resolve target-declared local dependencies from a canonical checkout parent."""
     candidates = [default]
     for checkout in repository.get("checkouts", []):
-        if not isinstance(checkout, dict) or checkout.get("exists") is not True:
+        if not is_object_dict(checkout) or checkout.get("exists") is not True:
             continue
         raw_path = checkout.get("path")
         if not isinstance(raw_path, str) or not raw_path:
@@ -57,7 +59,7 @@ def compatible_local_dependency_source(
 
 def _declared_local_dependencies_available(*, worktree: Path, source: Path) -> bool:
     try:
-        payload = json.loads((worktree / "package.json").read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads((worktree / "package.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
     if not isinstance(payload, dict):
@@ -65,8 +67,8 @@ def _declared_local_dependencies_available(*, worktree: Path, source: Path) -> b
     specs = [
         value
         for key in ("dependencies", "devDependencies", "optionalDependencies")
-        if isinstance(payload.get(key), dict)
-        for value in payload[key].values()
+        if isinstance(dependencies := payload.get(key), dict)
+        for value in dependencies.values()
         if isinstance(value, str) and value.startswith(("file:", "link:"))
     ]
     return bool(specs) and all(
@@ -81,7 +83,7 @@ def _javascript_dependency_signature(root: Path) -> dict[str, Any] | None:
         if not manifest.is_file():
             continue
         try:
-            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload: JsonValue = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return None
         if not isinstance(payload, dict):

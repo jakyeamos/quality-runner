@@ -3,14 +3,15 @@ from __future__ import annotations
 from typing import Any
 
 from quality_runner.fleet.contracts import FLEET_FINDING_SCHEMA, digest
+from quality_runner.json_types import JsonValue, json_array
 
 
 def apply_dynamic_quality_evidence(result: dict[str, Any]) -> None:
-    dynamic = result.get("dynamic")
+    dynamic: JsonValue = result.get("dynamic")
     if not isinstance(dynamic, dict):
         return
     status = str(dynamic.get("status", "unknown"))
-    findings = result.get("findings", [])
+    findings: JsonValue = result.get("findings", [])
     if not isinstance(findings, list):
         return
     if status not in {"passed", "reused"}:
@@ -23,7 +24,7 @@ def apply_dynamic_quality_evidence(result: dict[str, Any]) -> None:
             finding["message"] = (
                 "Discovered local quality commands passed in a protected disposable worktree."
             )
-            finding["evidence"].append(
+            json_array(finding["evidence"]).append(
                 {"path": "dynamic disposable worktree", "detail": "all selected commands passed"}
             )
             break
@@ -31,8 +32,8 @@ def apply_dynamic_quality_evidence(result: dict[str, Any]) -> None:
 
 def _append_dynamic_finding(
     result: dict[str, Any],
-    findings: list[dict[str, Any]],
-    dynamic: dict[str, Any],
+    findings: list[JsonValue],
+    dynamic: dict[str, JsonValue],
     status: str,
 ) -> None:
     if status in {"not_selected", "not_applicable"}:
@@ -40,7 +41,7 @@ def _append_dynamic_finding(
     finding_status = "blocked" if status in {"blocked", "failed", "timeout"} else "unknown"
     reason = str(dynamic.get("reason", "dynamic verification did not produce passing evidence"))
     target_state = dynamic.get("target_state")
-    evidence: list[dict[str, Any]] = [
+    evidence: list[JsonValue] = [
         {
             "path": "dynamic disposable worktree",
             "detail": reason,
@@ -65,7 +66,7 @@ def _append_dynamic_finding(
                 },
             }
         )
-    payload = {
+    payload: dict[str, JsonValue] = {
         "schema": FLEET_FINDING_SCHEMA,
         "repo_id": result.get("repo_id"),
         "audit_id": result.get("audit_id"),

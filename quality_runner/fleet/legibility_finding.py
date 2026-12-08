@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import DIMENSION_LABELS, FLEET_FINDING_SCHEMA, digest
 
 
@@ -67,7 +68,7 @@ def validation_commands(dimension: str, scan: dict[str, Any]) -> list[str]:
     commands = [
         str(item.get("command"))
         for item in scan.get("quality_commands", [])
-        if isinstance(item, dict) and isinstance(item.get("command"), str)
+        if is_object_dict(item) and isinstance(item.get("command"), str)
     ]
     if dimension == "quality_commands" and commands:
         return commands[:6]

@@ -5,6 +5,7 @@ from typing import Any
 
 from quality_runner.discovery import inspect_repo
 from quality_runner.fleet.coordinator import MAX_DYNAMIC_COMMANDS
+from quality_runner.json_types import JsonValue
 
 ALLOWED_DYNAMIC_CAPABILITIES = {
     "lint",
@@ -37,7 +38,7 @@ def _dynamic_runtime_command(command: dict[str, Any]) -> dict[str, Any]:
 
 
 def quality_commands_from_scan(repository: dict[str, Any]) -> list[dict[str, Any]]:
-    scan = repository.get("scan")
+    scan: JsonValue = repository.get("scan")
     if not isinstance(scan, dict):
         return []
     commands = scan.get("quality_commands")
