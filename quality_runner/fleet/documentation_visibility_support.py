@@ -6,7 +6,9 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import DEPLOYMENT_MARKERS, MAX_DOCUMENT_BYTES, relative_path
+from quality_runner.json_types import JsonValue, json_object, json_values
 
 _SOURCE_SUFFIXES = {
     ".c",
@@ -187,7 +189,7 @@ def collect_newcomer_evidence(root: Path) -> dict[str, Any]:
     if not path.is_file():
         return {"status": "missing", "path": relative_path(root, path), "valid": False}
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return {
             "status": "invalid",
@@ -198,7 +200,7 @@ def collect_newcomer_evidence(root: Path) -> dict[str, Any]:
     tasks = payload.get("tasks") if isinstance(payload, dict) else None
     passed = {
         str(item.get("id"))
-        for item in tasks or []
+        for item in json_values(tasks or [])
         if isinstance(item, dict) and item.get("status") == "passed" and item.get("evidence")
     }
     try:
@@ -207,16 +209,17 @@ def collect_newcomer_evidence(root: Path) -> dict[str, Any]:
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         head = None
+    payload_object = json_object(payload)
     valid = (
-        payload.get("schema") == _NEWCOMER_SCHEMA
-        and payload.get("target_commit") == head
+        payload_object.get("schema") == _NEWCOMER_SCHEMA
+        and payload_object.get("target_commit") == head
         and passed >= _NEWCOMER_TASKS
     )
     return {
         "status": "validated" if valid else "invalid",
         "path": relative_path(root, path),
         "valid": valid,
-        "target_commit": payload.get("target_commit"),
+        "target_commit": payload_object.get("target_commit"),
         "observed_commit": head,
         "passed_tasks": sorted(passed),
     }
@@ -349,7 +352,7 @@ def collect_diagrams(
     linked_paths = [
         str(item["target"])
         for item in link_evidence.get("links", [])
-        if isinstance(item, dict) and str(item.get("target", "")) in diagram_files
+        if is_object_dict(item) and str(item.get("target", "")) in diagram_files
     ]
     combined = "\n".join(documents.values()).lower()
     inline_count = len(

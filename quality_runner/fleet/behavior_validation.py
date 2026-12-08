@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.behavior_contract import (
     AUTOMATION_MODES,
     CONTRACT_SCHEMA,
@@ -78,7 +79,7 @@ def contract_errors(contract: dict[str, Any]) -> list[str]:
                 errors.append(f"{scenario_label}.verification_level is unsupported")
             profile = scenario.get("edge_profile")
             if profile is not None:
-                if not isinstance(profile, dict):
+                if not is_object_dict(profile):
                     errors.append(f"{scenario_label}.edge_profile must be an object")
                     continue
                 categories = string_values(profile.get("categories"))

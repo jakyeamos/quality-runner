@@ -14,6 +14,7 @@ from quality_runner.fleet.contracts import (
     relative_path,
     stable_id,
 )
+from quality_runner.json_types import JsonValue
 from quality_runner.process_runner import run_command
 
 EXCLUDED_DIRECTORIES = {
@@ -65,7 +66,7 @@ def load_fleet_policy(projects_root: Path) -> dict[str, Any]:
             "exclude_paths": [],
         }
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError(f"fleet policy is not valid JSON: {path}") from error
     if not isinstance(payload, dict) or payload.get("schema") != FLEET_POLICY_SCHEMA:
@@ -473,3 +474,8 @@ def _git_output(root: Path, *args: str) -> str | None:
         return None
     value = output.strip()
     return value or None
+
+
+ahead_behind = _ahead_behind
+
+git_output = _git_output

@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
+from quality_runner.json_types import JsonValue
+
 
 def assessment(
     score: int | None,
@@ -47,7 +50,7 @@ def score_status(score: int) -> str:
 
 def commands_by_id(scan: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     result: dict[str, list[dict[str, Any]]] = {}
-    raw = scan.get("quality_commands")
+    raw: JsonValue = scan.get("quality_commands")
     if not isinstance(raw, list):
         return result
     for item in raw:
@@ -58,7 +61,7 @@ def commands_by_id(scan: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 
 
 def surfaces(scan: dict[str, Any]) -> list[dict[str, str]]:
-    raw = scan.get("repo_surfaces")
+    raw: JsonValue = scan.get("repo_surfaces")
     if not isinstance(raw, list):
         return []
     return [
@@ -97,7 +100,7 @@ def surface_evidence(item: dict[str, str]) -> dict[str, str]:
 
 
 def path_evidence(value: object, detail: str) -> list[dict[str, str]]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [{"path": str(path), "detail": detail} for path in value[:8] if isinstance(path, str)]
 
@@ -114,7 +117,7 @@ def verification_result(item: dict[str, Any] | None) -> str:
     if item is None:
         return "unknown"
     state = item.get("verification_state")
-    return str(state.get("result", "unknown")) if isinstance(state, dict) else "unknown"
+    return str(state.get("result", "unknown")) if is_object_dict(state) else "unknown"
 
 
 def capability_evidence(item: dict[str, Any] | None) -> list[dict[str, str]]:

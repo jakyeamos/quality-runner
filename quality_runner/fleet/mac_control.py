@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import digest, parse_as_of, stable_id
 from quality_runner.fleet.discovery import discover_repositories, repository_record_for_root
 from quality_runner.fleet.mac_control_artifacts import (
@@ -13,7 +14,7 @@ from quality_runner.fleet.mac_control_artifacts import (
     mac_control_report_payload,
     write_artifacts,
 )
-from quality_runner.fleet.mac_control_audit import _audit_repository
+from quality_runner.fleet.mac_control_audit import audit_repository as _audit_repository
 from quality_runner.fleet.mac_control_contracts import (
     MAC_CONTROL_AUDIT_SCHEMA,
     MAC_CONTROL_MANIFEST_RELATIVE_PATH,
@@ -168,12 +169,12 @@ def _repositories_for_scope(
 def _repository_commit(repository: dict[str, Any]) -> str:
     for checkout in repository.get("checkouts", []):
         if (
-            isinstance(checkout, dict)
+            is_object_dict(checkout)
             and checkout.get("is_primary")
-            and isinstance(checkout.get("head"), str)
+            and isinstance(head := checkout.get("head"), str)
         ):
-            return checkout["head"]
+            return head
     for checkout in repository.get("checkouts", []):
-        if isinstance(checkout, dict) and isinstance(checkout.get("head"), str):
-            return checkout["head"]
+        if is_object_dict(checkout) and isinstance(head := checkout.get("head"), str):
+            return head
     return ""

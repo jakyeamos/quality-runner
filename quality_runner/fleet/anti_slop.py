@@ -20,17 +20,35 @@ from quality_runner.fleet.anti_slop_support import (
     ANTI_SLOP_VERSION,
     JS_TS_SUFFIXES,
     SKIPPED_DIRECTORIES,
-    _blocked_result,
-    _cache_path,
-    _git_output,
-    _hash_value,
-    _iso_timestamp,
-    _parse_output,
-    _producer_enabled_rules,
-    _read_cached_result,
-    _validate_producer,
     anti_slop_cache_key,
     merge_anti_slop_scan,
+)
+from quality_runner.fleet.anti_slop_support import (
+    blocked_result as _blocked_result,
+)
+from quality_runner.fleet.anti_slop_support import (
+    cache_path as _cache_path,
+)
+from quality_runner.fleet.anti_slop_support import (
+    git_output as _git_output,
+)
+from quality_runner.fleet.anti_slop_support import (
+    hash_value as _hash_value,
+)
+from quality_runner.fleet.anti_slop_support import (
+    iso_timestamp as _iso_timestamp,
+)
+from quality_runner.fleet.anti_slop_support import (
+    parse_output as _parse_output,
+)
+from quality_runner.fleet.anti_slop_support import (
+    producer_enabled_rules as _producer_enabled_rules,
+)
+from quality_runner.fleet.anti_slop_support import (
+    read_cached_result as _read_cached_result,
+)
+from quality_runner.fleet.anti_slop_support import (
+    validate_producer as _validate_producer,
 )
 
 CommandRunner = Callable[[Sequence[str], Path, int], subprocess.CompletedProcess[str]]
@@ -83,7 +101,7 @@ def run_anti_slop_detector(
         "preset": preset,
     }
     configuration_hash = _hash_value(configuration)
-    base = {
+    base: dict[str, object] = {
         "schema": ANTI_SLOP_DETECTOR_SCHEMA,
         "detector": ANTI_SLOP_DETECTOR,
         "applicable": False,

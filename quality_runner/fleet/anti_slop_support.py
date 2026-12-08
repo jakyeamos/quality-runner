@@ -3,12 +3,14 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
 from quality_runner.code_quality_findings import CATEGORY_ORDER, finding_sort_key, make_finding
+from quality_runner.json_types import JsonValue, json_object, json_values
 
 ANTI_SLOP_DETECTOR = "anti-slop"
 ANTI_SLOP_PACKAGE = "eslint-plugin-anti-slop"
@@ -36,12 +38,14 @@ def merge_anti_slop_scan(
 ) -> dict[str, Any]:
     """Merge external findings while preserving blocked evidence and native overlaps."""
     existing_findings = [
-        item for item in scan_payload.get("findings", []) if isinstance(item, dict)
+        item for item in json_values(scan_payload.get("findings", [])) if isinstance(item, dict)
     ]
     existing_evidence = [
-        item for item in scan_payload.get("detector_evidence", []) if isinstance(item, dict)
+        item
+        for item in json_values(scan_payload.get("detector_evidence", []))
+        if isinstance(item, dict)
     ]
-    receipt = detector_result.get("receipt")
+    receipt: JsonValue = detector_result.get("receipt")
     if not isinstance(receipt, dict):
         raise ValueError("anti-slop detector result is missing its receipt")
     if receipt.get("detector") != ANTI_SLOP_DETECTOR:
@@ -58,7 +62,7 @@ def merge_anti_slop_scan(
     native_findings = [
         item for item in existing_findings if item.get("detector") != ANTI_SLOP_DETECTOR
     ]
-    for candidate in detector_result.get("findings", []):
+    for candidate in json_values(detector_result.get("findings", [])):
         if not isinstance(candidate, dict):
             raise ValueError("anti-slop detector finding is malformed")
         fingerprint = str(candidate.get("fingerprint", ""))
@@ -85,13 +89,13 @@ def merge_anti_slop_scan(
         merged.append(candidate)
         existing_fingerprints.add(fingerprint)
 
-    receipt = {
+    merged_receipt = {
         **receipt,
         "finding_count": sum(1 for item in merged if item.get("detector") == ANTI_SLOP_DETECTOR),
         "overlap_count": sum(item.get("relation") == "overlap" for item in relations),
         "relations": relations,
     }
-    scan_payload["detector_evidence"] = [*existing_evidence, receipt]
+    scan_payload["detector_evidence"] = [*existing_evidence, merged_receipt]
     scan_payload["detector_relations"] = relations
     scan_payload["findings"] = sorted(merged, key=finding_sort_key)
     for index, finding in enumerate(scan_payload["findings"], start=1):
@@ -138,7 +142,7 @@ def _blocked_result(
 
 
 def _parse_output(stdout: str, output_format: str, root: Path) -> list[dict[str, Any]]:
-    payload = json.loads(stdout)
+    payload: dict[str, JsonValue] = json.loads(stdout)
     if output_format == "json":
         analysis = payload.get("analysis")
         if not isinstance(analysis, dict) or analysis.get("status") != "complete":
@@ -154,17 +158,17 @@ def _parse_output(stdout: str, output_format: str, root: Path) -> list[dict[str,
         invocations = run.get("invocations") if isinstance(run, dict) else None
         if not isinstance(invocations, list) or not invocations:
             raise ValueError("SARIF report does not contain invocation status")
-        if invocations[0].get("executionSuccessful") is not True:
+        if json_object(invocations[0]).get("executionSuccessful") is not True:
             raise ValueError("SARIF invocation did not complete successfully")
     raw_results: list[dict[str, Any]] = []
     for run in runs:
-        results = run.get("results")
+        results = json_object(run).get("results")
         if isinstance(results, list):
             raw_results.extend(item for item in results if isinstance(item, dict))
     return [_finding_from_sarif(item, root) for item in raw_results]
 
 
-def _finding_from_json(item: dict[str, Any], root: Path) -> dict[str, Any]:
+def _finding_from_json(item: JsonValue, root: Path) -> dict[str, Any]:
     if not isinstance(item, dict):
         raise ValueError("JSON finding is not an object")
     rule_id = _rule_id(item.get("ruleId") or item.get("rule_id"))
@@ -185,10 +189,10 @@ def _finding_from_json(item: dict[str, Any], root: Path) -> dict[str, Any]:
 
 def _finding_from_sarif(item: dict[str, Any], root: Path) -> dict[str, Any]:
     rule_id = _rule_id(item.get("ruleId"))
-    locations = item.get("locations")
+    locations: JsonValue = item.get("locations")
     if not isinstance(locations, list) or not locations:
         raise ValueError("SARIF finding has no location")
-    physical = locations[0].get("physicalLocation")
+    physical = json_object(locations[0]).get("physicalLocation")
     if not isinstance(physical, dict):
         raise ValueError("SARIF finding has no physical location")
     artifact = physical.get("artifactLocation")
@@ -197,12 +201,13 @@ def _finding_from_sarif(item: dict[str, Any], root: Path) -> dict[str, Any]:
         raise ValueError("SARIF finding has incomplete location")
     file = _relative_file(artifact.get("uri"), root)
     line = _line_number(region.get("startLine"))
-    message = _text((item.get("message") or {}).get("text"), "Anti-Slop evidence finding")
-    partial = item.get("partialFingerprints")
+    message_payload: Mapping[str, JsonValue] = item.get("message") or {}
+    message = _text(message_payload.get("text"), "Anti-Slop evidence finding")
+    partial: JsonValue = item.get("partialFingerprints")
     fingerprint = None
     if isinstance(partial, dict):
         fingerprint = next((value for value in partial.values() if isinstance(value, str)), None)
-    raw_properties = item.get("properties")
+    raw_properties: JsonValue = item.get("properties")
     properties = raw_properties if isinstance(raw_properties, dict) else {}
     return _make_external_finding(
         rule_id=rule_id,
@@ -257,7 +262,7 @@ def _make_external_finding(
 
 
 def _refresh_scan_summary(payload: dict[str, Any]) -> dict[str, Any]:
-    findings = [item for item in payload.get("findings", []) if isinstance(item, dict)]
+    findings = [item for item in json_values(payload.get("findings", [])) if isinstance(item, dict)]
     summary = dict(payload.get("summary") or {})
     categories = list(dict.fromkeys([*CATEGORY_ORDER, "anti-slop"]))
     summary["total_findings"] = len(findings)
@@ -361,7 +366,7 @@ def _producer_enabled_rules(
     if completed.returncode != 0:
         return None, {**resolution, "reason": "producer ruleset resolution returned a failure"}
     try:
-        enabled_rules = json.loads(stdout)
+        enabled_rules: JsonValue = json.loads(stdout)
     except json.JSONDecodeError as error:
         return None, {**resolution, "reason": f"producer ruleset resolution was malformed: {error}"}
     if (
@@ -372,7 +377,7 @@ def _producer_enabled_rules(
         )
     ):
         return None, {**resolution, "reason": "producer ruleset resolution did not return rule ids"}
-    return enabled_rules, resolution
+    return [rule for rule in enabled_rules if isinstance(rule, str)], resolution
 
 
 def _relative_file(raw: Any, root: Path) -> str:
@@ -449,7 +454,7 @@ def _read_cached_result(path: Path | None, base: dict[str, Any]) -> dict[str, An
     if path is None or not path.is_file():
         return None
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     if not isinstance(payload, dict) or payload.get("status") != "passed":
@@ -484,3 +489,22 @@ def _git_output(root: Path, *args: str) -> str | None:
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+blocked_result = _blocked_result
+
+cache_path = _cache_path
+
+git_output = _git_output
+
+hash_value = _hash_value
+
+iso_timestamp = _iso_timestamp
+
+parse_output = _parse_output
+
+producer_enabled_rules = _producer_enabled_rules
+
+read_cached_result = _read_cached_result
+
+validate_producer = _validate_producer

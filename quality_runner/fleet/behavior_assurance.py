@@ -248,7 +248,7 @@ def _state(values: dict[str, Any]) -> str:
     result_status = str(values.get("result_status", "unknown"))
     freshness = str(values.get("freshness", "unknown"))
     raw_coverage = values.get("coverage")
-    coverage = raw_coverage if isinstance(raw_coverage, dict) else {}
+    coverage = _object(raw_coverage)
     profile_status = str(
         values.get("edge_profile_status") or coverage.get("profile_status") or "unknown"
     )
@@ -404,7 +404,7 @@ def _evaluate_requirement(**values: Any) -> dict[str, Any]:
                     f"required {requirement['minimum_verification_level']}."
                 ),
             }
-        defect = result.get("defect") if isinstance(result.get("defect"), dict) else {}
+        defect = _object(result.get("defect"))
         defect_state = defect.get("state", "clear")
         accepted = defect_state == "accepted_with_expiry" and _future_timestamp(
             defect.get("expires_at"), values["as_of"]

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from quality_runner.artifacts import prepare_safe_directory, write_json, write_text
+from quality_runner.collection_types import is_object_dict
 from quality_runner.fleet.contracts import canonical_json, digest
 from quality_runner.fleet.mac_control_contracts import (
     CRITERIA,
@@ -16,6 +17,7 @@ from quality_runner.fleet.mac_control_contracts import (
     MacControlAuditError,
     string_list,
 )
+from quality_runner.json_types import JsonValue
 
 
 def mac_control_replay_payload(
@@ -196,7 +198,7 @@ def _implementation_lane(entry: dict[str, Any]) -> dict[str, Any]:
     applicability = str(entry.get("applicability", "unknown"))
     current_manifest = str(entry.get("manifest_schema", "")).strip() == MAC_CONTROL_MANIFEST_SCHEMA
     lane = entry.get("implementation_contract")
-    if isinstance(lane, dict):
+    if is_object_dict(lane):
         if applicability != "applicable":
             return {
                 "status": _normalize_lane_status(
@@ -255,7 +257,7 @@ def _implementation_lane(entry: dict[str, Any]) -> dict[str, Any]:
 def _live_lane(entry: dict[str, Any]) -> dict[str, Any]:
     applicability = str(entry.get("applicability", "unknown"))
     lane = entry.get("live_task_evidence")
-    if isinstance(lane, dict):
+    if is_object_dict(lane):
         task_count = lane.get("task_count")
         measured_task_count = lane.get("measured_task_count")
         return {
@@ -289,7 +291,7 @@ def _live_lane(entry: dict[str, Any]) -> dict[str, Any]:
 
 def _criteria_passed_count(value: object) -> int:
     return sum(
-        1 for criterion in CRITERIA if isinstance(value, dict) and value.get(criterion) is True
+        1 for criterion in CRITERIA if is_object_dict(value) and value.get(criterion) is True
     )
 
 
@@ -447,7 +449,7 @@ def read_json(path: Path) -> dict[str, Any] | None:
     if path.is_symlink() or not path.is_file():
         return None
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return value if isinstance(value, dict) else None
@@ -457,9 +459,9 @@ def read_object(path: Path) -> dict[str, Any]:
     return read_json(path) or {}
 
 
-def objects(value: object) -> list[dict[str, Any]]:
+def objects(value: JsonValue) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
-def object_value(value: object) -> dict[str, Any]:
+def object_value(value: JsonValue) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}

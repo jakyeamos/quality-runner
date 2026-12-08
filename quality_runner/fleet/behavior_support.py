@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_list
 from quality_runner.fleet.behavior_contract import MAX_FILE_BYTES
+from quality_runner.json_types import JsonValue
 
 
 def target(repository: dict[str, Any], root: Path) -> dict[str, str | None]:
@@ -21,7 +23,7 @@ def read_object(path: Path) -> tuple[dict[str, Any], str | None]:
     try:
         if path.stat().st_size > MAX_FILE_BYTES:
             return {}, f"file exceeds {MAX_FILE_BYTES} bytes"
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         return {}, f"could not read valid JSON: {error}"
     return (value, None) if isinstance(value, dict) else ({}, "JSON root must be an object")
@@ -71,16 +73,16 @@ def string_value(value: object) -> str | None:
 
 
 def string_values(value: object) -> list[str]:
-    if not isinstance(value, list):
+    if not is_object_list(value):
         return []
     return [item.strip() for item in value if isinstance(item, str) and item.strip()]
 
 
-def object_values(value: object) -> list[dict[str, Any]]:
+def object_values(value: JsonValue) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
 
-def object_value(value: object) -> dict[str, Any]:
+def object_value(value: JsonValue) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 

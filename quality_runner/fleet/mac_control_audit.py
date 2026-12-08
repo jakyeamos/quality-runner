@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.contracts import digest
 from quality_runner.fleet.mac_control_artifacts import read_json
 from quality_runner.fleet.mac_control_contracts import (
@@ -59,7 +60,9 @@ def _audit_repository(
     applicability = normalize_applicability(manifest.get("applicability")) or "unknown"
     reason = str(manifest.get("applicability_reason", "")).strip() or "Manifest validation failed."
     tasks = task_entries(manifest.get("tasks"))
-    semantic_evaluation = evaluate_semantic_evidence(manifest_path.parent.parent, manifest)
+    semantic_evaluation: dict[str, Any] = evaluate_semantic_evidence(
+        manifest_path.parent.parent, manifest
+    )
     source_provenance = _source_provenance(manifest_path.parent.parent, manifest)
     if source_provenance["status"] == "dirty":
         dirty_paths = ", ".join(source_provenance["dirty_paths"])
@@ -78,7 +81,7 @@ def _audit_repository(
                 "source provenance could not be verified against the repository worktree",
             ],
         }
-    criteria = semantic_evaluation["criteria"]
+    criteria: dict[str, bool] = semantic_evaluation["criteria"]
     grounding_errors = semantic_evaluation["grounding_errors"]
     evidence = [f"manifest:{MAC_CONTROL_MANIFEST_RELATIVE_PATH.as_posix()}"]
     evidence.extend(semantic_evaluation["evidence"])
@@ -416,7 +419,7 @@ def _run_mac_control_provider(
     macctl_path: str, manifest_path: Path, manifest: dict[str, Any]
 ) -> dict[str, Any]:
     app = manifest.get("app")
-    app_name = app.get("name") if isinstance(app, dict) else None
+    app_name = app.get("name") if is_object_dict(app) else None
     if not isinstance(app_name, str) or not app_name.strip():
         return {
             "status": "blocked",
@@ -457,13 +460,16 @@ def _run_mac_control_provider(
             "finding_count": 0,
             "reason": "provider returned invalid JSON",
         }
-    result = payload.get("result") if isinstance(payload, dict) else None
-    result = result if isinstance(result, dict) else {}
+    result = payload.get("result") if is_object_dict(payload) else None
+    result = result if is_object_dict(result) else {}
     findings = result.get("findings")
     return {
-        "status": str(payload.get("status", "failed")) if isinstance(payload, dict) else "failed",
+        "status": str(payload.get("status", "failed")) if is_object_dict(payload) else "failed",
         "structural_valid": result.get("structural_valid") is True,
-        "finding_count": len(findings) if isinstance(findings, list) else 0,
+        "finding_count": len(findings) if is_object_list(findings) else 0,
         "redacted": result.get("redacted") is True,
         "exit_code": completed.returncode,
     }
+
+
+audit_repository = _audit_repository

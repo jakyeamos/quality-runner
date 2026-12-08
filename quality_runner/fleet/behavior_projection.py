@@ -71,6 +71,12 @@ def coverage(
         if profiled
         else "unprofiled"
     )
+    per_edge_category = {
+        category: _summary([item for item in records if category in item["categories"]])
+        for category in sorted(EDGE_CATEGORIES)
+        if any(category in item["categories"] for item in records)
+    }
+    category_gaps: list[dict[str, str | int]] = []
     result = {
         "total": total,
         "profiled": profiled,
@@ -83,22 +89,16 @@ def coverage(
             str(tier): _summary([item for item in records if item["tier"] == tier])
             for tier in (0, 1, 2)
         },
-        "per_edge_category": {
-            category: _summary([item for item in records if category in item["categories"]])
-            for category in sorted(EDGE_CATEGORIES)
-            if any(category in item["categories"] for item in records)
-        },
-        "category_gaps": [],
+        "per_edge_category": per_edge_category,
+        "category_gaps": category_gaps,
         "scenarios": records[:MAX_SCENARIO_RECORDS],
         "truncated": len(records) > MAX_SCENARIO_RECORDS,
     }
     if profiled < total:
-        result["category_gaps"].append(
-            {"category": "unprofiled", "scenario_count": total - profiled}
-        )
-    for category, summary in result["per_edge_category"].items():
+        category_gaps.append({"category": "unprofiled", "scenario_count": total - profiled})
+    for category, summary in per_edge_category.items():
         if summary["verified"] < summary["total"]:
-            result["category_gaps"].append(
+            category_gaps.append(
                 {
                     "category": category,
                     "scenario_count": summary["total"] - summary["verified"],

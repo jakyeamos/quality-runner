@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from quality_runner.collection_types import is_object_dict, is_object_list
 from quality_runner.fleet.mac_control_contracts import (
     BROWSER_PROVIDERS,
     CHANGE_STATES,
@@ -23,13 +24,19 @@ from quality_runner.fleet.mac_control_contracts import (
     SOURCE_EVIDENCE_CONTEXT_RADIUS,
     SOURCE_EVIDENCE_MAX_BYTES,
     SURFACE_KINDS,
-    _nonempty,
-    _normalize_applicability,
-    _normalize_token,
     bool_mapping,
     object_list,
     object_mapping,
     string_list,
+)
+from quality_runner.fleet.mac_control_contracts import (
+    nonempty as _nonempty,
+)
+from quality_runner.fleet.mac_control_contracts import (
+    normalize_applicability as _normalize_applicability,
+)
+from quality_runner.fleet.mac_control_contracts import (
+    normalize_token as _normalize_token,
 )
 
 
@@ -77,7 +84,7 @@ def validate_v4_task(task: dict[str, Any], label: str, errors: list[str]) -> Non
         )
 
     semantic_evidence = task.get("semantic_evidence")
-    if not isinstance(semantic_evidence, dict):
+    if not is_object_dict(semantic_evidence):
         errors.append(f"task {label} requires semantic_evidence")
         return
     for criterion in semantic_evidence:
@@ -87,13 +94,13 @@ def validate_v4_task(task: dict[str, Any], label: str, errors: list[str]) -> Non
     for criterion in CRITERIA:
         evidence = semantic_evidence.get(criterion)
         evidence_label = f"task {label} semantic_evidence.{criterion}"
-        if not isinstance(evidence, dict):
+        if not is_object_dict(evidence):
             errors.append(f"{evidence_label} is required")
             continue
         if _normalize_token(evidence.get("level")) != SEMANTIC_EVIDENCE_LEVEL:
             errors.append(f"{evidence_label}.level must be {SEMANTIC_EVIDENCE_LEVEL}")
         claims = evidence.get("claims")
-        if not isinstance(claims, dict):
+        if not is_object_dict(claims):
             errors.append(f"{evidence_label}.claims must be an object")
             claims = {}
         for key in SEMANTIC_CLAIM_KEYS[criterion]:
@@ -101,7 +108,7 @@ def validate_v4_task(task: dict[str, Any], label: str, errors: list[str]) -> Non
                 errors.append(f"{evidence_label}.claims.{key} is required")
         _validate_semantic_claims(criterion, claims, task, providers, evidence_label, errors)
         refs = evidence.get("source_refs")
-        if not isinstance(refs, list) or not refs:
+        if not is_object_list(refs) or not refs:
             errors.append(f"{evidence_label}.source_refs requires at least one source reference")
         else:
             for ref_index, ref in enumerate(refs):
@@ -116,7 +123,7 @@ def validate_v4_task(task: dict[str, Any], label: str, errors: list[str]) -> Non
 
 def _validate_semantic_claims(
     criterion: str,
-    claims: dict[str, Any],
+    claims: dict[object, object],
     task: dict[str, Any],
     providers: set[str],
     label: str,
@@ -203,7 +210,7 @@ def _validate_semantic_claims(
 
 
 def _validate_source_ref(value: object, label: str, errors: list[str]) -> None:
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         errors.append(f"{label} must be an object")
         return
     path = str(value.get("path", "")).strip()
@@ -220,12 +227,12 @@ def _validate_source_ref(value: object, label: str, errors: list[str]) -> None:
     if not _nonempty(value.get("anchor")):
         errors.append(f"{label}.anchor is required")
     tokens = value.get("evidence_tokens")
-    if not isinstance(tokens, list) or not tokens or any(not _nonempty(token) for token in tokens):
+    if not is_object_list(tokens) or not tokens or any(not _nonempty(token) for token in tokens):
         errors.append(f"{label}.evidence_tokens requires non-empty source tokens")
 
 
 def evaluate_semantic_evidence(repository_root: Path, manifest: object) -> dict[str, Any]:
-    if not isinstance(manifest, dict):
+    if not is_object_dict(manifest):
         return _empty_semantic_evaluation("not_source_grounded")
     applicability = _normalize_applicability(manifest.get("applicability"))
     if applicability == "not_applicable":
@@ -267,7 +274,7 @@ def evaluate_semantic_evidence(repository_root: Path, manifest: object) -> dict[
             semantic_evidence = object_mapping(task.get("semantic_evidence"))
             evidence = object_mapping(semantic_evidence.get(criterion))
             refs = evidence.get("source_refs")
-            if not isinstance(refs, list) or not refs:
+            if not is_object_list(refs) or not refs:
                 criterion_errors.append(f"task {task_id} {criterion} has no source references")
                 continue
             task_errors: list[str] = []
@@ -330,7 +337,7 @@ def _ground_source_ref(
     value: object,
     cache: dict[Path, tuple[str | None, str | None]],
 ) -> tuple[list[str], str | None]:
-    if not isinstance(value, dict):
+    if not is_object_dict(value):
         return ["source reference is not an object"], None
     relative = Path(str(value.get("path", "")).strip())
     if not str(relative) or relative.is_absolute() or ".." in relative.parts:
