@@ -1249,3 +1249,9 @@ remain unknown; blocked and unknown reports exit 1. The report is written to
 `.quality-runner/web-readiness.json`, or `--output PATH`.
 See [the web-readiness contract](integrations/web-readiness.md) for applicability,
 producer trust, exact commit/scenario/freshness checks, metric units, and policy.
+
+## Release-aware compatibility tracking
+
+`qr audit PATH --json` writes effective release scopes and compatibility candidates
+to `writes.artifact_paths.code_quality_scan_json`. See [the metadata and exception
+contract](compatibility-tracking.md). Unknown status never certifies absence of debt.

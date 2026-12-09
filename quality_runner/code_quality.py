@@ -7,6 +7,7 @@ from typing import Any, cast
 from quality_runner.cache_modes import CacheMode
 from quality_runner.code_quality_architecture import architecture_findings
 from quality_runner.code_quality_bundles import bundle_budget_findings
+from quality_runner.code_quality_compatibility import compatibility_findings
 from quality_runner.code_quality_duplicates import extract_functions
 from quality_runner.code_quality_findings import (
     CATEGORY_ORDER,
@@ -251,6 +252,8 @@ def create_code_quality_scan(
         )
     findings.extend(maintenance_findings)
 
+    seam_findings, compatibility = compatibility_findings(scanned_files, config, scan)
+    findings.extend(seam_findings)
     sorted_findings = sorted(findings, key=finding_sort_key)
     for index, finding in enumerate(sorted_findings, start=1):
         finding["id"] = f"CQ-{index:04d}"
@@ -324,6 +327,7 @@ def create_code_quality_scan(
         "skill_capabilities": skill_capabilities,
         "skill_selection": skill_selection,
         "maintenance_surface": maintenance_surface,
+        "compatibility": compatibility,
         "semantic_similarity_cache": semantic_similarity_cache,
         "analysis_mode": analysis_mode,
         "deferred_checks": deferred_checks,

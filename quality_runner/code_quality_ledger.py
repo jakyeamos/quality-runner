@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,8 +45,26 @@ def build_resolution_ledger(
     for fingerprint, finding in sorted(current_findings.items()):
         configured = accepted_by_config.get(fingerprint)
         previous = accepted_by_previous.get(fingerprint)
+        retention_rejected = False
+        if finding.get("rule_id") in {"unreleased-compatibility-seam", "compatibility-seam-review"}:
+            # Old imported dispositions cannot establish explicit retention authority.
+            if (
+                configured
+                and configured.get("status") == "accepted-intentional"
+                and not _approved_compatibility_exception(config, fingerprint)
+            ):
+                configured = None
+                retention_rejected = True
+            if previous and previous.get("status") == "accepted-intentional":
+                previous = None
+                retention_rejected = True
         status = "unresolved"
-        reason = ""
+        reason = (
+            "Intentional retention requires a current explicit user-approval reference, "
+            "removal condition and unexpired review date."
+            if retention_rejected
+            else ""
+        )
         owner = None
         expires = None
         if configured is not None:
@@ -300,3 +319,27 @@ def _object_mappings(value: object) -> list[dict[str, Any]]:
         return []
     values = cast(list[object], cast(object, value))
     return [_mapping(cast(object, item)) for item in values if isinstance(item, dict)]
+
+
+def _approved_compatibility_exception(config: dict[str, Any], fingerprint: str) -> bool:
+    # Match the ledger's last-declaration-wins semantics; never borrow approval
+    # from a superseded record with the same fingerprint.
+    for row in reversed(config.get("accepted_dispositions", [])):
+        if row.get("fingerprint") != fingerprint:
+            continue
+        evidence = row.get("review_evidence", [])
+        approval = any(
+            item.startswith("user-approval:") and item.removeprefix("user-approval:").strip()
+            for item in evidence
+        )
+        removal = any(
+            item.startswith("removal-condition:")
+            and item.removeprefix("removal-condition:").strip()
+            for item in evidence
+        )
+        try:
+            unexpired = date.fromisoformat(row["expires"]) >= date.today()
+        except (KeyError, TypeError, ValueError):
+            unexpired = False
+        return approval and removal and unexpired
+    return False

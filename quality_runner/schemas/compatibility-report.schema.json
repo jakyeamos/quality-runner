@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://quality-runner.dev/schemas/compatibility-report.schema.json",
+  "title": "Compatibility seam applicability",
+  "type": "object",
+  "required": ["schema", "status", "scopes", "candidates", "unscanned_declarations", "finding_count", "absence_certified", "limitations"],
+  "properties": {
+    "schema": { "const": "quality-runner-compatibility-v1" },
+    "status": { "enum": ["unknown", "review_required", "bounded"] },
+    "absence_certified": { "const": false },
+    "finding_count": { "type": "integer", "minimum": 0 },
+    "unscanned_declarations": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "status", "source", "evidence_ref", "reason"],
+        "properties": {
+          "path": { "type": "string" },
+          "status": { "enum": ["released", "unreleased", "unknown"] },
+          "source": { "type": ["string", "null"] },
+          "evidence_ref": { "type": ["string", "null"] },
+          "reason": { "enum": ["declared", "missing_metadata", "invalid_metadata"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "line", "kind", "canonical", "canonical_scanned", "scope", "release_status", "applicability"],
+        "properties": {
+          "path": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "kind": { "enum": ["obsolete", "external-adapter", "review"] },
+          "canonical": { "type": ["string", "null"] },
+          "canonical_scanned": { "type": "boolean" },
+          "scope": { "type": "string" },
+          "release_status": { "enum": ["released", "unreleased", "unknown"] },
+          "applicability": { "enum": ["applicable", "not_applicable", "unknown"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

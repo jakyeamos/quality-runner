@@ -8,6 +8,17 @@
   "last_reviewed": "2026-11-03",
   "surfaces": [
     {
+      "id": "release-aware-compatibility",
+      "scope": "external",
+      "distribution": "public_core",
+      "path": "quality_runner/compatibility_config.py and quality_runner/code_quality_compatibility.py",
+      "owner": "quality-runner-maintainers",
+      "condition": "Release metadata, compatibility findings, disposition authority or public report changes",
+      "operations": ["add", "change", "remove"],
+      "validation": ["uv run --locked pytest -q tests/test_compatibility_tracking.py", "uv run --locked basedpyright"],
+      "status": "applicable"
+    },
+    {
       "id": "python-source-and-contracts",
       "scope": "local",
       "distribution": "public_core",

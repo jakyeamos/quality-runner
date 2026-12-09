@@ -31,6 +31,7 @@
     "quality_skills": { "type": "array", "items": { "$ref": "#/$defs/quality_skill" } },
     "skill_coverage": { "type": "array", "items": { "$ref": "#/$defs/skill_coverage" } },
     "skill_selection": { "$ref": "skill-selection.schema.json" },
+    "compatibility": { "$ref": "compatibility-report.schema.json" },
     "maintenance_surface": {
       "type": "object",
       "required": ["schema", "status", "finding_count"],

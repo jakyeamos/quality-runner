@@ -7,6 +7,7 @@ from typing import Any, cast
 from quality_runner.architecture_config_parse import parse_architecture_section
 from quality_runner.artifact_config_parse import parse_artifacts_section
 from quality_runner.cache_design_config import parse_cache_design_section
+from quality_runner.compatibility_config import parse_compatibility_metadata
 from quality_runner.disposition_config import (
     DISPOSITION_FILE_NAME,
     load_grouped_dispositions,
@@ -145,6 +146,7 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
         payload["web_readiness"] = web_readiness
     if cache_design or "cache_design" in section:
         payload["cache_design"] = cache_design
+    payload.update(parse_compatibility_metadata(section, warnings))
     return payload
 
 

@@ -252,3 +252,13 @@ Agent workflow:
 8. Preserve pre-existing dirty work.
 
 For the planning template, follow `docs/agent-usage.md` in the Quality Runner repo.
+
+### Release-aware compatibility findings
+
+For obsolete compatibility work, inspect the code-quality scan `compatibility`
+object and its effective package scopes before recommending removal. Declare
+release status in `quality_runner.release.scopes` in `.quality-runner.toml`; do
+not infer it from versions, private flags or host status. Follow
+`docs/compatibility-tracking.md` for declarations and approved exceptions.
+Unknown applicability and heuristic candidates are review work, not proof of
+absence or permission to remove a current integration. Preserve the task baseline.
